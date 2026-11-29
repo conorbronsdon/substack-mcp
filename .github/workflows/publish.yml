@@ -27,6 +27,7 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    environment: release
     if: github.ref == 'refs/heads/main' && github.repository == 'conorbronsdon/substack-mcp'
     timeout-minutes: 20
     outputs:
@@ -199,6 +200,7 @@ jobs:
     needs: [publish, container]
     if: needs.publish.outputs.attestations == 'true'
     runs-on: ubuntu-latest
+    environment: release
     timeout-minutes: 15
     permissions:
       contents: read

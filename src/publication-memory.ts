@@ -12,6 +12,14 @@ export const memoryFeatures = (env: NodeJS.ProcessEnv): Features => ({
   archive: env.SUBSTACK_ARCHIVE === "1", history: env.SUBSTACK_HISTORY === "1",
 });
 
+export const archiveFilters = z.object({
+  published_from: z.string().date().optional().describe("Inclusive UTC publication date, YYYY-MM-DD"),
+  published_before: z.string().date().optional().describe("Exclusive UTC publication date, YYYY-MM-DD"),
+  metadata_only: z.boolean().default(false).describe("Search and return excerpts only from titles, subtitles and descriptions"),
+  order: z.enum(["relevance", "newest", "oldest"]).default("relevance"),
+  offset: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER - 20).default(0),
+});
+
 const count = z.number().int().nonnegative().nullish();
 const identity = z.object({
   id: z.number().int().positive(), publication_id: z.number().int().positive().nullish(),
@@ -124,18 +132,40 @@ export class PublicationMemory {
         post.body === undefined ? old?.body_captured ?? null : post.body ? captured : null);
   }
 
-  search(query: string, limit: number) {
+  search(query: string, limit: number, options: z.input<typeof archiveFilters> = {}) {
+    const filter = archiveFilters.parse(options);
+    const { offset, order, metadata_only, published_from: from, published_before: before } = filter;
+    if (from && before && from >= before) throw new Error("Use an increasing date range");
     const words = query.match(/[\p{L}\p{N}]+/gu) ?? [];
     if (!words.length || words.length > 16) throw new Error("Use 1–16 words");
+    const match = words.map(word => '"' + word + '"').join(" AND ");
     const db = this.open(false);
     try {
+      // Keep coverage, count and the requested page on one read snapshot.
+      db?.exec("BEGIN");
       const ready = db?.prepare("SELECT 1 FROM sqlite_master WHERE name='posts'").get();
       const coverage = ready ? db!.prepare("SELECT count(*) AS posts, count(body_captured) AS bodies, max(captured) AS last_capture FROM posts").get() : undefined;
+      const predicates = ["posts MATCH ?"];
+      const values = [metadata_only ? "{title subtitle description} : (" + match + ")" : match];
+      if (from) { predicates.push("julianday(published) >= julianday(?)"); values.push(from); }
+      if (before) { predicates.push("julianday(published) < julianday(?)"); values.push(before); }
+      const where = predicates.join(" AND ");
+      const sort = order === "relevance" ? "bm25(posts,5,3,2,1)" :
+        order === "newest" ? "julianday(published) DESC" : "julianday(published) ASC";
+      // Metadata-only never delegates snippet selection to FTS across all columns.
+      const excerpt = metadata_only
+        ? "trim(coalesce(title,'') || ' ' || coalesce(subtitle,'') || ' ' || coalesce(description,''))"
+        : "snippet(posts,-1,'[',']','…',24)";
+      const total = ready ? Number(db!.prepare(`SELECT count(*) AS n FROM posts WHERE ${where}`).get(...values)?.n) : 0;
       const rows = ready ? db!.prepare(`SELECT rowid AS post_id,substr(title,1,500) AS title,url,published,captured,body_captured,
-        substr(snippet(posts,-1,'[',']','…',24),1,1200) AS excerpt FROM posts WHERE posts MATCH ?
-        ORDER BY bm25(posts,5,3,2,1),rowid LIMIT ?`)
-        .all(words.map(w => '"' + w + '"').join(" AND "), limit) : [];
-      return { publication: this.pub.key, indexed: Boolean(ready), coverage: coverage ?? { posts: 0, bodies: 0, last_capture: null }, rows };
+        substr(${excerpt},1,1200) AS excerpt FROM posts WHERE ${where}
+        ORDER BY ${sort},rowid LIMIT ? OFFSET ?`)
+        .all(...values, limit, offset) : [];
+      const next = offset + rows.length;
+      return {
+        publication: this.pub.key, indexed: Boolean(ready), metadata_only, order, total_matches: total, offset,
+        next_offset: next < total ? next : null, coverage: coverage ?? { posts: 0, bodies: 0, last_capture: null }, rows,
+      };
     } finally { db?.close(); }
   }
 

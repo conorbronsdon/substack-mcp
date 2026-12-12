@@ -158,8 +158,8 @@ try {
   });
   const memory = new Client({ name: 'memory-smoke', version: '1.0.0' });
   await memory.connect(transport, { timeout: 10_000 });
-  const optional = (await memory.listTools()).tools.filter(t => ["get_post_history", "search_local_archive", "sync_publication"].includes(t.name));
-  assert.deepEqual(optional.map(t => t.name).sort(), ['get_post_history', 'search_local_archive', 'sync_publication']);
+  const optional = (await memory.listTools()).tools.filter(t => ["compare_publication_history", "get_post_history", "search_local_archive", "sync_publication"].includes(t.name));
+  assert.deepEqual(optional.map(t => t.name).sort(), ['compare_publication_history', 'get_post_history', 'search_local_archive', 'sync_publication']);
   for (const tool of optional) {
     assert.ok(tool.outputSchema);
     assert.equal(tool.annotations.readOnlyHint, tool.name !== 'sync_publication');
@@ -167,6 +167,11 @@ try {
   }
   const empty = await memory.callTool({ name: 'search_local_archive', arguments: { query: 'example' } });
   assert.equal(empty.structuredContent.coverage.posts, 0);
+  assert.equal(empty.structuredContent.total_matches, 0);
+  const comparison = await memory.callTool({ name: 'compare_publication_history', arguments: {
+    start: '2026-01-01T00:00:00Z', end: '2026-01-02T00:00:00Z',
+  } });
+  assert.equal(comparison.structuredContent.total_change, null);
   assert.ok(!existsSync(join(doctorEnv.SUBSTACK_MCP_HOME, 'memory')));
   await memory.close();
   // Startup validates the same config as doctor. Its background auth read may

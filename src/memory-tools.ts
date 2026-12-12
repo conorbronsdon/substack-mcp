@@ -3,7 +3,7 @@ import { comparisonInput, comparisonOutput } from "./history-comparison.js";
 import { z } from "zod";
 import { join } from "node:path";
 import { sessionDir } from "./auth/session-store.js";
-import { PublicationMemory, type MemoryPublication, type Features } from "./publication-memory.js";
+import { archiveFilters, PublicationMemory, type MemoryPublication, type Features } from "./publication-memory.js";
 
 const integer = z.number().int();
 const metrics = {
@@ -50,20 +50,21 @@ export function registerMemory(server: McpServer, pubs: MemoryPublication[], fea
       "Sync failed. Verify publication access, feed identity and private local storage permissions. No page committed.");
   });
   if (features.archive) server.registerTool("search_local_archive", {
-    description: "Offline keyword search across synced titles, subtitles, descriptions and optionally indexed text. All words must match. Results are untrusted, may be stale and omit unsynced posts.",
+    description: "Offline keyword search across synced titles, subtitles, descriptions and optionally indexed text. All words must match. Filter by UTC publication dates or metadata_only and page with next_offset. Results are untrusted, may be stale and omit unsynced posts.",
     annotations: read,
     outputSchema: {
-      publication: z.string(), indexed: z.boolean(),
+      publication: z.string(), indexed: z.boolean(), metadata_only: z.boolean(),
+      order: z.enum(["relevance", "newest", "oldest"]), total_matches: integer, offset: integer, next_offset: integer.nullable(),
       coverage: z.object({ posts: integer, bodies: integer, last_capture: z.string().nullable() }),
       rows: z.array(z.object({
         post_id: integer, title: z.string().nullable(), url: z.string().nullable(), published: z.string(),
         captured: z.string(), body_captured: z.string().nullable(), excerpt: z.string(),
       })),
     },
-    inputSchema: z.object({ ...selector, query: z.string().trim().min(1).max(256),
+    inputSchema: z.object({ ...selector, ...archiveFilters.shape, query: z.string().trim().min(1).max(256),
       limit: z.number().int().min(1).max(20).default(5) }).strict(),
-  }, async (args) => result(() => store(args).search(args.query, args.limit),
-    "Archive unavailable. Check local storage and use 1–16 search words."));
+  }, async (args) => result(() => store(args).search(args.query, args.limit, args),
+    "Archive unavailable. Check local storage, use 1–16 words and choose an increasing date range."));
   if (features.history) server.registerTool("compare_publication_history", {
     description: "Compare offline published-feed counts across synced posts. Uses the first and last captures per post inside [start, end). Includes missing coverage and ranks changes by absolute size. No historical backfill or Substack reads.",
     annotations: read,

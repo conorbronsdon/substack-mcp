@@ -55,6 +55,31 @@ Search uses SQLite full-text ranking with extra weight on titles. Supply
 available, capture times and index coverage. The default is five hits,
 maximum 20. Confirm current details with `get_post` before citing old work.
 
+### Search a publication window
+
+```json
+{
+  "query": "engineering leadership",
+  "published_from": "2026-01-01",
+  "published_before": "2026-04-01",
+  "order": "newest",
+  "metadata_only": true,
+  "limit": 5
+}
+```
+
+Supply either or both UTC dates. The first is inclusive and the second
+exclusive. They refer to publication time, independent of capture dates.
+Choose `relevance` (default), `newest` or `oldest`. Ties use post ID.
+For another page repeat the same query and filters, passing `next_offset`
+as `offset`. Stop when it is null. A sync between calls can shift results.
+
+`coverage` describes the whole index. `total_matches` counts only hits for
+the active filters. `metadata_only` limits matching and excerpts to titles,
+subtitles and descriptions even if post bodies were indexed. It does not
+erase stored text or restrict another client's access. Metadata can still
+contain sensitive details.
+
 ## History only
 
 `SUBSTACK_HISTORY=1` enables `get_post_history`. Each explicit sync appends

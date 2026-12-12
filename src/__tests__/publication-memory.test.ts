@@ -171,3 +171,36 @@ it("extracts readable HTML text without attributes, scripts, hidden nodes or mar
   expect(store.search("secretword", 5).rows).toEqual([]);
   expect(client.getPost).toHaveBeenCalledOnce();
 });
+
+it("pages through a UTC date range, including ties and offset timestamps", async () => {
+  const { pub, feed, post, client } = fixture();
+  feed.posts = ["2026-01-31T23:00:00-02:00", "2026-01-01", "2026-01-01", "2025-12-31", "2026-01-19"]
+    .map((post_date, i) => ({ ...post, post_date, id: i + 1 }));
+  const store = new PublicationMemory(dir, pub, both);
+  await store.sync(page);
+  const range = { published_from: "2026-01-01", published_before: "2026-02-01", order: "newest" as const };
+  const first = store.search("coffee", 2, range);
+  expect(first).toMatchObject({ total_matches: 3, next_offset: 2, coverage: { posts: 5 } });
+  expect(first.rows.map(r => r.post_id)).toEqual([5, 2]);
+  expect(store.search("coffee", 2, { ...range, offset: 2 })).toMatchObject({
+    total_matches: 3, next_offset: null, rows: [{ post_id: 3 }],
+  });
+  expect(store.search("coffee", 2, { ...range, offset: 4 })).toMatchObject({ rows: [], total_matches: 3, next_offset: null });
+  expect(store.search("coffee", 2, { order: "oldest" }).rows[0].post_id).toBe(4);
+  expect(() => store.search("coffee", 1, { ...range, published_from: "2026-02-01" })).toThrow();
+  expect(() => store.search("coffee", 1, { published_from: "2026-02-30" })).toThrow();
+  expect(client.getPublishedPosts).toHaveBeenCalledOnce();
+});
+
+it("excludes body matches and excerpts in metadata-only searches", async () => {
+  const { pub, client } = fixture();
+  const store = new PublicationMemory(dir, pub, both);
+  await store.sync({ ...page, include_bodies: true });
+  expect(store.search("coffee grinders", 2).total_matches).toBe(1);
+  expect(store.search("coffee grinders", 2, { metadata_only: true }).total_matches).toBe(0);
+  const result = store.search("coffee precision", 2, { metadata_only: true });
+  expect(result.total_matches).toBe(1);
+  expect(result.rows[0].excerpt).toContain("Precision");
+  expect(JSON.stringify(result)).not.toContain("grinders");
+  expect(client.getPost).toHaveBeenCalledOnce();
+});

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { closeSync, existsSync, lstatSync, mkdirSync, openSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { compareHistory, type comparisonInput } from "./history-comparison.js";
 import { z } from "zod";
 import type { PublicationConfig } from "./server.js";
 
@@ -33,12 +34,11 @@ function validateIdentity(raw: unknown, publication: number) {
 }
 
 // Index readable text only. Never render HTML, follow links or load embeds.
-function bodyText(raw: unknown) {
+async function bodyText(raw: unknown) {
   const html = z.string().max(2_000_000).nullish().parse(raw);
   if (!html) return null;
-  return html.replace(/<[^<>]*>/g, " ").replace(/&(?:nbsp|amp|lt|gt|quot|#39);/g, entity =>
-    ({ "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" }[entity] ?? " "))
-    .replace(/\s+/g, " ").trim() || null;
+  const { archiveText } = await import("./archive-text.js");
+  return archiveText(html);
 }
 
 export class PublicationMemory {
@@ -77,7 +77,7 @@ export class PublicationMemory {
       if (include_bodies) {
         const detail = await client.getPost(id);
         if (validateIdentity(detail, publication) !== id) throw new Error("Post mismatch");
-        post.body = bodyText(detail.body_html);
+        post.body = await bodyText(detail.body_html);
       }
     }
     // Finish network reads before opening a transaction. An invalid page writes nothing.
@@ -137,6 +137,12 @@ export class PublicationMemory {
         .all(words.map(w => '"' + w + '"').join(" AND "), limit) : [];
       return { publication: this.pub.key, indexed: Boolean(ready), coverage: coverage ?? { posts: 0, bodies: 0, last_capture: null }, rows };
     } finally { db?.close(); }
+  }
+
+  compare(input: z.input<typeof comparisonInput>) {
+    const db = this.open(false);
+    try { return compareHistory(db, this.pub.key, input); }
+    finally { db?.close(); }
   }
 
   history(id: number, limit: number) {

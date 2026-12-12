@@ -102,6 +102,7 @@ it.each([["1", "0"], ["0", "1"], ["1", "1"], ["0", "0"]])("registers only enable
     const tools = (await client.listTools()).tools;
     expect(tools.some(t => t.name === "get_post_history")).toBe(features.history);
     expect(tools.some(t => t.name === "search_local_archive")).toBe(features.archive);
+    expect(tools.some(t => t.name === "compare_publication_history")).toBe(features.history);
     const sync = tools.find(t => t.name === "sync_publication");
     if (!features.archive && !features.history) { expect(sync).toBeUndefined(); return; }
     expect(sync?.annotations?.readOnlyHint).toBe(false);
@@ -113,7 +114,60 @@ it.each([["1", "0"], ["0", "1"], ["1", "1"], ["0", "0"]])("registers only enable
     expect(synced.structuredContent).toMatchObject({ publication: "beta", indexed: Number(archive), snapshots: Number(history) });
     if (features.archive) expect((await call("search_local_archive", { publication: "beta", query: "coffee" })).structuredContent).toMatchObject({ rows: [{ post_id: 42 }] });
     if (features.history) expect((await call("get_post_history", { publication: "beta", post_id: 42 })).structuredContent).toMatchObject({ rows: [{ views: 100 }] });
+    if (features.history) {
+      const range = { start: "2025-01-01T00:00:00Z", end: "2100-01-01T00:00:00Z" };
+      expect((await call("compare_publication_history", range)).isError).toBe(true);
+      expect((await call("compare_publication_history", { ...range, publication: "alpha" })).structuredContent)
+        .toMatchObject({ observed_posts: 0, total_change: null });
+      expect((await call("compare_publication_history", { ...range, publication: "beta" })).structuredContent)
+        .toMatchObject({ observed_posts: 1, single_observation_posts: 1, total_change: null });
+    }
     expect(a.client.getPublication).not.toHaveBeenCalled();
     expect(b.client.getPublishedPosts).toHaveBeenCalledOnce();
   } finally { await client.close(); await server.close(); }
+});
+
+it("compares exact endpoints per post and separates missing coverage from zero and decreases", async () => {
+  vi.useFakeTimers().setSystemTime(new Date("2026-01-01"));
+  const { pub, post, feed, client } = fixture();
+  const store = new PublicationMemory(dir, pub, { archive: false, history: true });
+  const range = { start: "2025-12-31T19:00:00-05:00", end: "2026-01-04T00:00:00Z" };
+  expect(store.compare(range).total_change).toBeNull();
+  expect(readdirSync(dir)).toEqual([]);
+  const capture = async (values: (number | null)[]) => {
+    feed.posts = values.map((views, index) => ({
+      ...post, id: index + 1, stats: views === null ? undefined : { views },
+    } as SubstackPost));
+    feed.reported_total = values.length;
+    await store.sync(page);
+    vi.advanceTimersByTime(86_400_000);
+  };
+  await capture([12, 7, 1, null, 3, 9]);
+  await capture([9, 9, 1, 10, 10]);
+  await capture([0, 12, 1, 12, null]);
+  await capture([100, 100, 100, 100, 100, 100]);
+  expect(store.compare({ ...range, limit: 1 })).toMatchObject({
+    observed_posts: 6, eligible_posts: 3, single_observation_posts: 1, missing_endpoint_posts: 2,
+    increased: 1, decreased: 1, unchanged: 1, total_change: -7, truncated: true,
+    rows: [{ post_id: 1, first_count: 12, last_count: 0, change: -12,
+      first_capture: "2026-01-01T00:00:00.000Z", last_capture: "2026-01-03T00:00:00.000Z" }],
+  });
+  expect(store.compare({ ...range, metric: "sent" })).toMatchObject({ eligible_posts: 0, total_change: null });
+  expect(store.compare(range).rows.map(row => row.change)).toEqual([-12, 5, 0]);
+  expect(() => store.compare({ ...range, end: range.start })).toThrow();
+  expect(client.getPublishedPosts).toHaveBeenCalledTimes(4);
+});
+
+it("extracts readable HTML text without attributes, scripts, hidden nodes or markup", async () => {
+  const { pub, client, post } = fixture();
+  const store = new PublicationMemory(dir, pub, both);
+  vi.mocked(client.getPost).mockResolvedValue({
+    ...post, body_html: '<p title="a > secretword">R&#233;su<em>m&eacute;</em></p><p>grinders</p>' +
+      '<script>secretword</script><style>secretword</style><template>secretword</template>' +
+      '<aside hidden>secretword</aside><div aria-hidden="true">secretword</div><!-- secretword -->',
+  });
+  await store.sync({ ...page, include_bodies: true });
+  expect(store.search("resume grinders", 5).rows).toHaveLength(1);
+  expect(store.search("secretword", 5).rows).toEqual([]);
+  expect(client.getPost).toHaveBeenCalledOnce();
 });

@@ -357,6 +357,8 @@ which require a separate reader session this server does not manage.
 On local stdio, enable `SUBSTACK_ARCHIVE=1` for offline full-text search
 or `SUBSTACK_HISTORY=1` for per-post comparisons. Both are off by default.
 Call `sync_publication` to save a page locally. Nothing syncs automatically.
+With history enabled, use `compare_publication_history` for changes across
+synced posts and `get_post_history` for one post's observations.
 See [setup, examples and storage](docs/publication-memory.md).
 
 ### Archive search and draft review

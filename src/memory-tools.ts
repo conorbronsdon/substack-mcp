@@ -1,4 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { comparisonInput, comparisonOutput } from "./history-comparison.js";
 import { z } from "zod";
 import { join } from "node:path";
 import { sessionDir } from "./auth/session-store.js";
@@ -63,6 +64,14 @@ export function registerMemory(server: McpServer, pubs: MemoryPublication[], fea
       limit: z.number().int().min(1).max(20).default(5) }).strict(),
   }, async (args) => result(() => store(args).search(args.query, args.limit),
     "Archive unavailable. Check local storage and use 1–16 search words."));
+  if (features.history) server.registerTool("compare_publication_history", {
+    description: "Compare offline published-feed counts across synced posts. Uses the first and last captures per post inside [start, end). Includes missing coverage and ranks changes by absolute size. No historical backfill or Substack reads.",
+    annotations: read,
+    inputSchema: z.object({ ...selector, ...comparisonInput.shape }).strict(),
+    outputSchema: comparisonOutput,
+  }, async args => result(() => store(args).compare({
+    start: args.start, end: args.end, metric: args.metric, limit: args.limit,
+  }), "History comparison unavailable. Use a valid increasing time range and check local storage."));
   if (features.history) server.registerTool("get_post_history", {
     description: "Offline published-feed observations for a post, newest first. Compare newest minus oldest returned counts. Missing counts and deltas without two observations are null. No historical backfill.",
     annotations: read,

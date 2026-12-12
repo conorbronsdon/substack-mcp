@@ -43,8 +43,9 @@ too, explicitly request it for each page.
 sync_publication({"limit":5,"include_bodies":true})
 ```
 
-This adds one detail read per post, up to ten. Body extraction strips
-markup on a best-effort basis. Text may include paywalled material and
+This adds one detail read per post, up to ten. Body extraction parses HTML, decodes entities and skips scripts, styles,
+templates, embedded frames and explicitly hidden elements. It does not run
+a browser, interpret CSS or follow links. Text may include paywalled material and
 may be incomplete. Check `bodies_indexed`. Metadata refreshes retain any
 previously indexed text and its original `body_captured` timestamp.
 Refreshing bodies replaces that text, including clearing unavailable text.
@@ -64,6 +65,25 @@ minus oldest returned values for views, sends, opens, signups and subscribes.
 Missing endpoint counts yield null deltas. Zero and negative changes are
 preserved. These published-feed totals can differ from email statistics.
 History alone stores post IDs, timestamps and counts without titles or text.
+
+### Which posts changed most?
+
+```text
+compare_publication_history({"start":"2026-01-01T00:00:00Z","end":"2026-02-01T00:00:00Z","metric":"subscribes","limit":10})
+```
+
+Use ISO timestamps with offsets. Start is inclusive, end exclusive. This
+reads the local database only. Choose views (default), sent, opened, signups
+or subscribes. For each synced post the tool compares the first and last
+captures inside the window. A single observation and a missing endpoint are
+reported separately. Neither contributes to the sum. With no eligible pairs
+the total is null. Negative changes can reflect revised counts.
+
+Rows are ordered by absolute change with post ID breaking ties. The limit
+(1–50) applies only to the evidence rows. The total and coverage include all
+observed posts in the window. Check each row's actual capture times. Two
+posts can have different observation periods. The result cannot establish
+publication-wide growth or explain why a count changed.
 
 ## Storage and removal
 

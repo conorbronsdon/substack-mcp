@@ -352,6 +352,13 @@ entitlements. Reader subscriptions and inbox are unsupported: the configured
 publication session received 401 on the `substack.com` reader-account routes,
 which require a separate reader session this server does not manage.
 
+### Optional local archive and historical analytics
+
+On local stdio, enable `SUBSTACK_ARCHIVE=1` for offline full-text search
+or `SUBSTACK_HISTORY=1` for per-post comparisons. Both are off by default.
+Call `sync_publication` to save a page locally. Nothing syncs automatically.
+See [setup, examples and storage](docs/publication-memory.md).
+
 ### Archive search and draft review
 
 `search_posts` accepts `query` (1–500 characters), `status` (`published`, `drafts`,

@@ -12,6 +12,9 @@ client_secret*.json
 *.key
 *.p12
 
+*.sqlite
+*.sqlite-*
+
 # OS
 .DS_Store
 Thumbs.db

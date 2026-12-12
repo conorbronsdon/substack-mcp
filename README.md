@@ -20,7 +20,7 @@ Create and manage your Substack newsletter from your AI assistant or terminal. P
 
 The demo runs actual MCP handlers against offline sample data. No live API calls or publication occur. Follow the [draft workflow](docs/workflow.md) to create, find, export and review a post.
 
-**Draft-only long-form posts; explicit public actions:** This server cannot publish or delete long-form posts. Post tools create and edit drafts only; you review and publish manually through Substack's editor. Public community comments/restacks are separately [experimental and consent-gated](docs/community-writes.md). Substack **Notes** also publish publicly: `create_note` and `create_note_with_link` publish short-form Notes immediately, because Notes have no draft state on Substack. Treat the Note tools as public-publish actions — there is no preview step and no undo from this server. The split is proportionate review, the piece of trust infrastructure for agents this server cares most about: the high-stakes surface gets a human gate, and the exception is stated loudly.
+**Draft-only long-form posts; explicit public actions:** This server cannot publish or delete long-form posts. Post tools create and edit drafts only; you review and publish manually through Substack's editor. Public community comments/restacks are separately [experimental and consent-gated](docs/community-writes.md). Substack **Notes** also publish publicly: `create_note` and `create_note_with_link` publish short-form Notes immediately, because Notes have no draft state on Substack. Treat the Note tools as public-publish actions — there is no automatic preview step and no undo from this server. For a separate offline check, run `substack-mcp notes preview note.md`. The split is proportionate review, the piece of trust infrastructure for agents this server cares most about: the high-stakes surface gets a human gate, and the exception is stated loudly.
 
 This server imposes no Bestseller-status check. Use an authenticated account with permission to manage the publication; individual operations depend on your Substack access. Connect through local stdio or self-hosted HTTP.
 
@@ -417,6 +417,24 @@ Both tools check the authenticated identity before writing, attempt one POST,
 and report bounded readback outcomes without automatic retries. The endpoints
 have source evidence; live verification remains pending. See
 [setup, credential routing, consent and limitations](docs/community-writes.md).
+
+### Preview a Note offline
+
+```sh
+substack-mcp notes preview note.md
+substack-mcp notes preview note.md --url https://example.com/article --html > preview.html
+```
+
+Open the optional HTML file locally. It approximates formatting and shows link
+destinations, image placeholders and the proposed card URL without fetching
+them. The default JSON includes the same converted Note body used by the public
+tools. Keep both outputs private. No login, network, upload or publication is
+involved. There is no saved Substack draft or approval token.
+
+Use a regular UTF-8 Markdown file up to 1 MiB and 200,000 characters. The
+optional card URL must use HTTPS without credentials. Errors go to stderr
+with exit code 2. Review the final text and destination separately before any
+public action.
 
 ### Publish (Notes — public immediately)
 

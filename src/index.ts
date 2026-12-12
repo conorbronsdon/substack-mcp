@@ -207,6 +207,11 @@ async function run() {
     process.exitCode = await runLogin(args.slice(1));
     return;
   }
+  if (args[0] === "voice") {
+    const { runVoice } = await import("./voice-cli.js");
+    process.exitCode = await runVoice(args.slice(1));
+    return;
+  }
   if (args[0] === "profiles") {
     const { runProfiles } = await import("./profiles-cli.js");
     process.exitCode = await runProfiles(args.slice(1));

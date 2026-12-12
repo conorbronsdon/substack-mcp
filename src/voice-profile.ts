@@ -1,5 +1,4 @@
-import { constants } from "node:fs";
-import { open } from "node:fs/promises";
+import { readBoundedFile } from "./utils/bounded-file.js";
 import { homedir } from "node:os";
 import { basename, isAbsolute, join } from "node:path";
 
@@ -22,28 +21,20 @@ export function voiceProfiles(keys: string[], env: NodeJS.ProcessEnv): Map<strin
   for (const [key, path] of Object.entries(paths)) {
     if (!keys.includes(key) || typeof path !== "string") throw invalid();
     const file = path.startsWith("~/") ? join(homedir(), path.slice(2)) : path;
-    if (!isAbsolute(file) || !/^voice(?:\.[\w-]+)?\.md$/.test(basename(file))) throw invalid();
+    if (!isAbsolute(file) || !isVoiceFilename(basename(file))) throw invalid();
     profiles.set(key, file);
   }
   return profiles;
 }
 
+export function isVoiceFilename(name: string) {
+  return /^voice(?:\.[\w-]+)?\.md$/.test(name);
+}
+
 export async function readVoice(file: string): Promise<string> {
   try {
-    const handle = await open(file, constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW);
-    try {
-      const stat = await handle.stat();
-      if (!stat.isFile() || stat.size > MAX_BYTES) throw invalid();
-      const bytes = Buffer.alloc(MAX_BYTES + 1);
-      let length = 0;
-      while (length < bytes.length) {
-        const { bytesRead } = await handle.read(bytes, length, bytes.length - length);
-        if (!bytesRead) break;
-        length += bytesRead;
-      }
-      const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, length));
-      if (length > MAX_BYTES || !text.trim() || text.includes("\0")) throw invalid();
-      return text;
-    } finally { await handle.close(); }
+    const text = await readBoundedFile(file, MAX_BYTES);
+    if (!text.trim() || text.includes("\0")) throw invalid();
+    return text;
   } catch { throw invalid(); }
 }

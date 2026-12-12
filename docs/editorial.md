@@ -11,7 +11,21 @@ Use [write-like-me](https://github.com/conorbronsdon/write-like-me) to
 calibrate from 3–10 pieces you wrote in the same register, totaling at least
 1,500 words. If you already have a profile, point straight to it.
 
-For a single publication, merge this into your MCP server configuration.
+To find available profiles and generate the environment settings locally:
+
+```sh
+substack-mcp voice list
+substack-mcp voice config ~/.config/write-like-me/voice.newsletter.md
+```
+
+The first command lists matching filenames in `~/.config/write-like-me`.
+Pass a directory like `voice list .` to look in a project instead. It does
+not recurse or open files. The second command checks just the chosen file
+and prints a JSON configuration fragment. Its paths are private. It never
+prints writing samples or modifies configuration. Both commands work offline
+without a login. Restart your local server after merging the settings.
+
+For a single publication, the equivalent manual configuration is
 
 ```json
 {
@@ -47,6 +61,16 @@ in a shell launching the server:
 ```sh
 export SUBSTACK_VOICE_PROFILES='{"weekly":"~/.config/write-like-me/voice.newsletter.md","studio":"~/.config/write-like-me/voice.studio.md"}'
 ```
+
+To generate this JSON with correct quoting, run
+
+```sh
+substack-mcp voice config --map weekly=./voice.newsletter.md --map studio=./voice.studio.md
+```
+
+The command resolves paths relative to the working directory. It cannot
+verify account names offline. Check the keys against the publications
+resource before merging the fragment into the server environment.
 
 Unmapped publications have no voice. Each prompt needs a publication key
 when several publications are configured. All configured resources are

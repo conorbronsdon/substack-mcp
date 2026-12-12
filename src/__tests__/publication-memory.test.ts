@@ -7,6 +7,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { SubstackClient } from "../api/client.js";
 import type { SubstackPost } from "../api/types.js";
 import { PublicationMemory, memoryFeatures } from "../publication-memory.js";
+import { archiveText } from "../archive-text.js";
 import { registerMemory } from "../memory-tools.js";
 import { createServer } from "../server.js";
 
@@ -156,6 +157,12 @@ it("compares exact endpoints per post and separates missing coverage from zero a
   expect(store.compare(range).rows.map(row => row.change)).toEqual([-12, 5, 0]);
   expect(() => store.compare({ ...range, end: range.start })).toThrow();
   expect(client.getPublishedPosts).toHaveBeenCalledTimes(4);
+});
+
+it("preserves inline words and block boundaries and rejects excessive nesting", () => {
+  expect(archiveText("<p>news<em>letter</em></p><p>notes<br>today</p>")).toBe("newsletter notes today");
+  expect(archiveText("  <svg><text>label</text></svg><script>ignore</script>")).toBeNull();
+  expect(() => archiveText("<div>".repeat(205) + "end" + "</div>".repeat(205))).toThrow("structure limits");
 });
 
 it("extracts readable HTML text without attributes, scripts, hidden nodes or markup", async () => {

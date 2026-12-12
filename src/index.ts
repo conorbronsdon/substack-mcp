@@ -161,6 +161,11 @@ async function main() {
     installShutdownHandlers(() => new Promise((resolve) => httpServer.close(() => resolve())), false);
   } else {
     const server = createServer(publications, { community, fetchRemoteImage: url => fetchRemoteImage(url) });
+    if (process.env.SUBSTACK_VOICE_PROFILE !== undefined || process.env.SUBSTACK_VOICE_PROFILES !== undefined ||
+        process.env.SUBSTACK_MANAGING_EDITOR === "1") {
+      const { registerEditorial } = await import("./editorial.js");
+      registerEditorial(server, publications, process.env);
+    }
     const transport = new StdioServerTransport();
     // Registered before connect so a signal arriving during startup is still
     // handled; McpServer.close() is safe on a server that never connected.

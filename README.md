@@ -364,6 +364,21 @@ controls matching and indexing: this is not a guaranteed full-text scan. Use
 `get_post` or `get_draft` to retrieve full content. Pagination is not a snapshot;
 concurrent edits can move results between pages.
 
+To check a local Markdown body before creating a draft, run
+
+```sh
+substack-mcp drafts check post.md
+substack-mcp drafts check post.md --strict
+```
+
+The installed CLI converts the file and runs the same static body checks
+offline. No login, uploads or draft writes are involved. JSON output includes
+counts, findings by editor block and unsupported Markdown by source line
+and column. It omits your source text. Exit 0 means no blocking findings.
+Unsupported Markdown and errors exit 1, as do warnings with `--strict`.
+Invalid input exits 2. Choose a regular UTF-8 file up to 1 MiB and
+200,000 characters. Title, audience and Substack rendering still need review.
+
 `preflight_draft` accepts `draft_id`, reads it once, and returns `checks_passed`,
 findings with severity/code/message, content counts and an editor link. It checks title,
 audience, JSON/body shape, image wrappers and HTTPS sources, and paywall count

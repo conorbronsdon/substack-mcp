@@ -7,19 +7,26 @@ const knownNodes = new Set(["doc", "paragraph", "text", "bulletList", "orderedLi
 /** Static review aid, deliberately not a complete Substack schema validator. */
 export function preflightDraft(draft: unknown, requestedId: number) {
   if (!object(draft) || draft.id !== requestedId) throw new Error("Unexpected draft response or mismatched draft ID.");
+  return { draft_id: requestedId, ...preflightBody(draft.draft_body, draft) };
+}
+
+/** Local Markdown conversions have no server-side ID, title or audience. */
+export function preflightBody(body: unknown, metadata?: Record<string, unknown>) {
   const findings: Finding[] = [];
   const seen = new Set<string>();
   const add = (severity: Finding["severity"], code: string, message: string) => {
     if (!seen.has(code)) { findings.push({ severity, code, message }); seen.add(code); }
   };
-  if (typeof draft.draft_title !== "string" || !draft.draft_title.trim()) add("error", "missing_title", "Add a draft title.");
-  if (!["everyone", "only_paid", "founding", "only_free"].includes(String(draft.audience))) add("error", "unknown_audience", "Check the draft audience in Substack.");
-  if (draft.is_published === true) add("warning", "already_published", "This draft belongs to a published post; review its current state in the editor.");
+  if (metadata) {
+    if (typeof metadata.draft_title !== "string" || !metadata.draft_title.trim()) add("error", "missing_title", "Add a draft title.");
+    if (!["everyone", "only_paid", "founding", "only_free"].includes(String(metadata.audience))) add("error", "unknown_audience", "Check the draft audience in Substack.");
+    if (metadata.is_published === true) add("warning", "already_published", "This draft belongs to a published post; review its current state in the editor.");
+  }
   let root: unknown;
-  if (typeof draft.draft_body !== "string" || !draft.draft_body.trim()) add("error", "missing_body", "Add draft content.");
-  else if (draft.draft_body.length > 2_000_000) add("error", "body_limit", "Body exceeds the two-million-character preflight limit; inspect it in the editor.");
+  if (typeof body !== "string" || !body.trim()) add("error", "missing_body", "Add draft content.");
+  else if (body.length > 2_000_000) add("error", "body_limit", "Body exceeds the two-million-character preflight limit; inspect it in the editor.");
   else {
-    try { root = JSON.parse(draft.draft_body); }
+    try { root = JSON.parse(body); }
     catch { add("error", "invalid_json", "Draft body is not valid ProseMirror JSON."); }
   }
   let nodes = 0, images = 0, paywalls = 0, textCharacters = 0;
@@ -73,7 +80,7 @@ export function preflightDraft(draft: unknown, requestedId: number) {
       }
     }
   }
-  return { draft_id: requestedId, checks_passed: !findings.some(f => f.severity === "error"),
+  return { checks_passed: !findings.some(f => f.severity === "error"),
     findings, counts: { complete: countsComplete, nodes, images, paywalls, text_characters: textCharacters },
     limitations: "Read-only static checks, not a publish approval or full schema validation. Images, links, embeds, access settings and final rendering require review in Substack. Nothing was modified." };
 }

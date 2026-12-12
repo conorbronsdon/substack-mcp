@@ -77,7 +77,9 @@ limits. Each page is a separate read.
 
 ## Clients that only support tools
 
-Use the standalone `managing-editor` skill for planning if installed. For
+Install the standalone [managing-editor](https://github.com/conorbronsdon/managing-editor) skill
+for planning with the tools your client offers. It also works with materials
+you supply and requires no editor setting. For
 voice matching, use [write-like-me](https://github.com/conorbronsdon/write-like-me)
 alongside the standard Substack tools.
 

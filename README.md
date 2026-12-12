@@ -476,7 +476,9 @@ explicit local setup step; installing the MCP does not start a background job.
 - Set `SUBSTACK_VOICE_PROFILE=~/.config/write-like-me/voice.md` to draft or check copy with `write_in_my_voice` using your existing [write-like-me](https://github.com/conorbronsdon/write-like-me) profile.
 - Set `SUBSTACK_MANAGING_EDITOR=1` to compare recent posts, check reader questions and plan the next issue with `managing_editor`.
 
-Each works independently. Both are off by default.
+Each works independently. Both are off by default. The separate
+[managing-editor](https://github.com/conorbronsdon/managing-editor) skill can also plan issues
+from supplied material without either setting.
 
 Clients that support MCP prompts (often shown as slash commands) get four
 default workflows. Each one only tells the model which existing tools to chain, so a

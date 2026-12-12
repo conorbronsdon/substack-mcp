@@ -178,14 +178,21 @@ try {
   await client.close();
   const profile = join(scratch, 'voice.newsletter.md');
   writeFileSync(profile, '# Voice profile: Example');
+  const voiceConfig = JSON.parse(execFileSync(process.execPath, [cli, 'voice', 'config', profile],
+    { env, encoding: 'utf8', timeout: 10_000 }));
+  assert.deepEqual(voiceConfig, { env: { SUBSTACK_VOICE_PROFILE: profile } });
   transport = new StdioClientTransport({
     command: process.execPath, args: [cli], stderr: 'pipe',
-    env: { ...doctorEnv, SUBSTACK_VOICE_PROFILE: profile, SUBSTACK_MANAGING_EDITOR: '1' },
+    env: { ...doctorEnv, ...voiceConfig.env, SUBSTACK_MANAGING_EDITOR: '1' },
   });
   const editorial = new Client({ name: 'editorial-smoke', version: '1.0.0' });
   await editorial.connect(transport, { timeout: 10_000 });
   assertExpectedTools((await editorial.listTools()).tools);
   assert.ok((await editorial.listPrompts()).prompts.some(p => p.name === 'managing_editor'));
+  const calendar = await editorial.getPrompt({ name: 'managing_editor', arguments: { workflow: 'calendar', evidence: 'supplied' } });
+  assert.equal(calendar.messages.length, 1);
+  assert.match(calendar.messages[0].content.text, /weekly hours/);
+  assert.doesNotMatch(JSON.stringify(calendar), /Voice profile: Example/);
   const voice = await editorial.getPrompt({ name: 'write_in_my_voice', arguments: { task: 'Suggest a headline' } });
   assert.equal(voice.messages[1].content.resource.text, '# Voice profile: Example');
   console.log(`Installed ${pkg.name}@${pkg.version}: ${packed.files.length} files, both bins load, handshake version agrees, all ${tools.length} tools present.`);

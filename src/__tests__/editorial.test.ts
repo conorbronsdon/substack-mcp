@@ -134,3 +134,53 @@ it("uses only the enabled memory features when planning and never requests sync"
   expect(brief).toContain("Never run sync_publication");
   expect(reads[0]).toHaveBeenCalledOnce();
 });
+
+it.each(["brief", "calendar", "performance", "repurpose"])("uses supplied material for %s without analytics or profile reads", async workflow => {
+  const file = await profile();
+  const { client, reads } = await connect({
+    SUBSTACK_MANAGING_EDITOR: "1", SUBSTACK_VOICE_PROFILE: file, SUBSTACK_HISTORY: "1", SUBSTACK_ARCHIVE: "1",
+  });
+  const result = await client.getPrompt({ name: "managing_editor", arguments: { workflow, evidence: "supplied", focus: "Use three hours" } });
+  expect(result.messages).toHaveLength(1);
+  const message = JSON.stringify(result);
+  expect(message).toContain("Use three hours");
+  expect(message).toContain("Do not read files, tools");
+  expect(message).not.toContain("substack://");
+  expect(message).not.toContain("sync_publication");
+  expect(reads[0]).not.toHaveBeenCalled();
+});
+
+it("repurposes only the selected source and never requests analytics", async () => {
+  const { client, reads } = await connect({ SUBSTACK_MANAGING_EDITOR: "1" }, ["a", "b"]);
+  const result = await client.getPrompt({ name: "managing_editor", arguments: { publication: "b", workflow: "repurpose", focus: "Draft 42" } });
+  expect(result.messages[0].content).toMatchObject({ type: "text", text: expect.stringContaining('Pass publication "b"') });
+  expect(JSON.stringify(result)).toContain("export_draft");
+  expect(reads.every(read => !read.mock.calls.length)).toBe(true);
+});
+
+it("keeps briefs useful on an outage without exposing upstream messages or claiming zero activity", async () => {
+  const { client, reads } = await connect({ SUBSTACK_MANAGING_EDITOR: "1" });
+  reads[0].mockRejectedValue(new Error("private failure detail"));
+  const result = await client.getPrompt({ name: "managing_editor", arguments: { workflow: "calendar" } });
+  expect(result.messages).toHaveLength(1);
+  const text = JSON.stringify(result);
+  expect(text).toContain("Email statistics are unavailable");
+  expect(text).toContain("weekly hours");
+  expect(text).not.toContain("private failure");
+  expect(reads[0]).toHaveBeenCalledOnce();
+  await expect(client.readResource({ uri: "substack://editorial/a" })).rejects.toThrow("Email statistics unavailable");
+});
+
+it("preserves previously observed evidence if a subsequent page fails", async () => {
+  const rows = Array.from({ length: 21 }, (_, i) => row(i + 1, 9));
+  const first = fixture(rows);
+  const source = { rankPosts: vi.fn(async (input: Parameters<typeof rankPosts>[0]) => {
+    if (input.offset) throw new Error("private failure");
+    return first.rankPosts(input);
+  }) };
+  const result = await editorialBrief(source, "a", now);
+  expect(result.coverage).toMatchObject({ pages: 1, read_failed: true, partial: true, truncated: true });
+  expect(result.recent.posts).toBe(20);
+  expect(JSON.stringify(result)).not.toContain("private failure");
+  expect(source.rankPosts).toHaveBeenCalledTimes(2);
+});

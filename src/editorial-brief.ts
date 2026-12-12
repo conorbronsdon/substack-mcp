@@ -50,8 +50,18 @@ export async function editorialBrief(client: Pick<SubstackClient, "rankPosts">, 
   let changed = false;
   let undated = 0;
   let truncated = true;
+  let readFailed = false;
+  let pages = 0;
   for (let page = 0; page < MAX_PAGES; page++) {
-    const result = await client.rankPosts({ metric: "post_date", direction: "desc", offset, limit: RANK_MAX_LIMIT });
+    let result: RankPostsResult;
+    try {
+      result = await client.rankPosts({ metric: "post_date", direction: "desc", offset, limit: RANK_MAX_LIMIT });
+      pages++;
+    } catch (error) {
+      if (!pages) throw error;
+      readFailed = true;
+      break;
+    }
     if (total !== undefined && total !== result.total) changed = true;
     total = result.total;
     let pastWindow = false;
@@ -67,7 +77,7 @@ export async function editorialBrief(client: Pick<SubstackClient, "rankPosts">, 
   const dated = [...rows.values()].filter(r => r.post_date);
   return {
     publication, source: "publication_email_stats", captured_at: new Date(now).toISOString(),
-    coverage: { unique_rows_scanned: rows.size, undated, duplicates, total_changed: changed, truncated,
+    coverage: { pages, read_failed: readFailed, unique_rows_scanned: rows.size, undated, duplicates, total_changed: changed, truncated,
       partial: truncated || changed || duplicates > 0 || undated > 0 },
     caveat: "Current totals for emailed posts grouped by publication date. Older posts have had longer to accumulate views. Excludes the last seven days. Ratios use only paired reported counts with positive views.",
     recent: cohort(dated, middle, end),

@@ -84,11 +84,27 @@ set `focus` to a topic or goal such as “Which reader question deserves a
 follow-up?” This prompt leaves your voice profile out. To use it afterward,
 pass your chosen outline to **write_in_my_voice**.
 
-Opening the prompt or reading `substack://editorial/<key>` requests up to
-five pages of 20 rows from Substack's email statistics. The prompt attaches
-that JSON and asks the assistant to check reader questions and prior coverage,
-then suggest headlines, an outline, links and one experiment. Clients must
-support embedded MCP resources for the prompts. There is no background sync.
+Choose a `workflow` and an optional `focus` in the prompt picker.
+
+| Workflow | Example focus |
+| --- | --- |
+| `brief` (default) | Which reader question deserves a follow-up? |
+| `calendar` | Four weekly issues for first-time hosts, three hours per week. |
+| `performance` | Compare subscription efficiency and choose one experiment. |
+| `repurpose` | Turn published post 42 into two short drafts for review. |
+
+Use `evidence=supplied` to work only from the material in chat, such as a
+Markdown brief exported by the standalone planner. Prompt creation makes no
+statistics reads and asks the assistant to avoid tools and files. It still
+requires a configured local MCP server. The standalone skill works without one.
+
+With the default `evidence=connected`, repurposing asks for only the selected
+source. Other workflows request up to five pages of 20 email-statistics rows
+and attach the result as an embedded MCP resource. A first-page failure
+returns instructions to flag unavailable data and avoid performance claims.
+Later failures retain earlier pages with `coverage.partial` and
+`coverage.read_failed` set. Reading `substack://editorial/<key>` directly
+still returns an error when no page could be loaded. There is no background sync.
 
 The two groups cover publication dates 35–7 and 63–35 days ago, with the
 older boundary included and newer one excluded. This gives recent sends a

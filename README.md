@@ -471,8 +471,17 @@ explicit local setup step; installing the MCP does not start a background job.
 
 ### Prompts and resources
 
+**Optional [voice and editorial workflows](docs/editorial.md)** for local stdio clients
+
+- Set `SUBSTACK_VOICE_PROFILE=~/.config/write-like-me/voice.md` to draft or check copy with `write_in_my_voice` using your existing [write-like-me](https://github.com/conorbronsdon/write-like-me) profile.
+- Set `SUBSTACK_MANAGING_EDITOR=1` to compare recent posts, check reader questions and plan the next issue with `managing_editor`.
+
+Each works independently. Both are off by default. The separate
+[managing-editor](https://github.com/conorbronsdon/managing-editor) skill can also plan issues
+from supplied material without either setting.
+
 Clients that support MCP prompts (often shown as slash commands) get four
-workflows. Each one only tells the model which existing tools to chain, so a
+default workflows. Each one only tells the model which existing tools to chain, so a
 prompt adds no endpoint, write path or permission:
 
 | Prompt | What it does |

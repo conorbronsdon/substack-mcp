@@ -27,7 +27,7 @@ export function intArg(value: string | undefined, fallback: number, max: number)
   return Number.isInteger(n) && n > 0 ? Math.min(n, max) : fallback;
 }
 
-export function registerPromptsAndResources(server: McpServer, publications: PromptPublication[]): void {
+export function promptPublicationArgs(publications: Pick<PromptPublication, "key" | "label">[]): Record<string, z.ZodTypeAny> {
   const multi = publications.length > 1;
   const keys = publications.map((p) => p.key) as [string, ...string[]];
   // With one publication the tools take no `publication` field, so the prompts
@@ -36,7 +36,7 @@ export function registerPromptsAndResources(server: McpServer, publications: Pro
   // unknown key is rejected here instead of being written into the prompt text.
   // MCP prompt arguments carry no schema, so the keys are advertised through
   // the description and through argument completion.
-  const publicationArg: Record<string, z.ZodTypeAny> = multi
+  return multi
     ? {
         publication: completable(
           z.enum(keys).describe(`Which publication. One of: ${publications.map((p) => `${p.key} (${p.label})`).join(", ")}.`),
@@ -44,6 +44,11 @@ export function registerPromptsAndResources(server: McpServer, publications: Pro
         ),
       }
     : {};
+}
+
+export function registerPromptsAndResources(server: McpServer, publications: PromptPublication[]): void {
+  const multi = publications.length > 1;
+  const publicationArg = promptPublicationArgs(publications);
   const target = (publication?: string) =>
     multi ? `Pass publication "${publication}" to every Substack tool call.\n\n` : "";
 

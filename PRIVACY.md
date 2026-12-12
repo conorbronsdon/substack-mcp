@@ -10,6 +10,12 @@ account IDs, credentials, local paths and raw upstream output. It is offline by
 default; `--check-auth` sends one bounded authenticated GET to the explicitly
 selected publication. Reports are never submitted automatically.
 
+The optional [editorial workflows](docs/editorial.md) are local stdio features.
+Reading a voice resource or requesting the voice prompt shares the full
+configured Markdown with the MCP client and potentially its model provider.
+The managing editor prompt and brief resource request up to five pages of
+publication email statistics from Substack. Neither stores a local history.
+
 ## What the server and CLI send, and where
 
 | Destination | When | What is sent |

@@ -19,7 +19,7 @@ const npm = (args, cwd) => execFileSync(process.execPath, [process.env.npm_execp
   env: Object.fromEntries(Object.entries(process.env).filter(([key]) => key.toLowerCase() !== 'npm_config_allow_scripts')),
 });
 const requiredFiles = ['package.json', 'server.json', 'README.md', 'LICENSE', 'CHANGELOG.md',
-  'docs/calendar-sync.md', 'docs/cloud-calendar-sync.md', 'docs/subscribers.md', 'docs/subscriber-step-up.md', 'docs/subscriber-export-design.md', 'docs/authoring.md', 'docs/export.md', 'docs/analytics-rankings.md', 'docs/analytics-to-draft.md', 'docs/remote-images.md', 'docs/draft-changes.md',
+  'docs/calendar-sync.md', 'docs/cloud-calendar-sync.md', 'docs/subscribers.md', 'docs/subscriber-step-up.md', 'docs/subscriber-export-design.md', 'docs/authoring.md', 'docs/export.md', 'docs/analytics-rankings.md', 'docs/analytics-to-draft.md', 'docs/editorial.md', 'docs/remote-images.md', 'docs/draft-changes.md',
   'docs/workflow.md', 'docs/tool-contract.md', 'docs/draft-tags.md', 'docs/plugins.md', 'docs/containers.md',
   'docs/compatibility.md', 'docs/compatibility-report.md', 'docs/release-checklist.md', 'docs/distribution.md', 'docs/typescript-api.md', 'docs/reader-sessions.md', 'docs/community-writes.md', 'docs/operator-cli.md', 'docs/http-transport.md', 'docs/errors.md', 'dist/index.js', 'dist/login.js'];
 let transport;
@@ -174,6 +174,20 @@ try {
     assert.equal(blocked.structuredContent.code, 'community_writes_disabled');
     assert.equal(blocked.structuredContent.write_attempts, 0);
   }
+  assert.equal((await client.listPrompts()).prompts.length, 4);
+  await client.close();
+  const profile = join(scratch, 'voice.newsletter.md');
+  writeFileSync(profile, '# Voice profile: Example');
+  transport = new StdioClientTransport({
+    command: process.execPath, args: [cli], stderr: 'pipe',
+    env: { ...doctorEnv, SUBSTACK_VOICE_PROFILE: profile, SUBSTACK_MANAGING_EDITOR: '1' },
+  });
+  const editorial = new Client({ name: 'editorial-smoke', version: '1.0.0' });
+  await editorial.connect(transport, { timeout: 10_000 });
+  assertExpectedTools((await editorial.listTools()).tools);
+  assert.ok((await editorial.listPrompts()).prompts.some(p => p.name === 'managing_editor'));
+  const voice = await editorial.getPrompt({ name: 'write_in_my_voice', arguments: { task: 'Suggest a headline' } });
+  assert.equal(voice.messages[1].content.resource.text, '# Voice profile: Example');
   console.log(`Installed ${pkg.name}@${pkg.version}: ${packed.files.length} files, both bins load, handshake version agrees, all ${tools.length} tools present.`);
 } finally {
   await transport?.close();

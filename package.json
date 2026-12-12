@@ -101,6 +101,7 @@
     "docs/community-writes.md",
     "docs/operator-cli.md",
     "docs/http-transport.md",
+    "docs/publication-memory.md",
     "docs/errors.md"
   ]
 }

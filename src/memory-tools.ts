@@ -1,0 +1,78 @@
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
+import { join } from "node:path";
+import { sessionDir } from "./auth/session-store.js";
+import { PublicationMemory, type MemoryPublication, type Features } from "./publication-memory.js";
+
+const integer = z.number().int();
+const metrics = {
+  views: integer.nullable(), sent: integer.nullable(), opened: integer.nullable(),
+  signups: integer.nullable(), subscribes: integer.nullable(),
+};
+const read = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
+const failure = (message: string) => ({ isError: true, content: [{ type: "text" as const, text: message }] });
+async function result(run: () => object, error: string) {
+  try {
+    const data = await run();
+    return { structuredContent: { ...data }, content: [{ type: "text" as const, text: JSON.stringify(data) }] };
+  } catch { return failure(error); }
+}
+
+export function registerMemory(server: McpServer, pubs: MemoryPublication[], features: Features,
+  dir = join(sessionDir(), "memory")) {
+  if (!features.archive && !features.history) return;
+  const keys = pubs.map(p => p.key) as [string, ...string[]];
+  const selector: Record<string, z.ZodTypeAny> = keys.length > 1
+    ? { publication: z.enum(keys).describe("Required publication key") } : {};
+  const stores = new Map(pubs.map(p => [p.key, new PublicationMemory(dir, p, features)]));
+  function store(input: object) {
+    const key = "publication" in input ? input.publication : keys.length === 1 ? keys[0] : undefined;
+    if (typeof key !== "string" || !stores.has(key)) throw new Error("Unknown publication");
+    return stores.get(key)!;
+  }
+  const enabled = [features.archive && "published metadata", features.history && "analytics snapshots"].filter(Boolean).join(" and ");
+  server.registerTool("sync_publication", {
+    description: "Read one published feed page and persist " + enabled + " in local SQLite. Replaces indexed metadata and appends enabled observations. No Substack writes. Use next_offset for another page. " +
+      (features.archive ? "include_bodies=true also saves searchable post text, potentially paid content, with up to ten extra reads." : ""),
+    annotations: { readOnlyHint: false, destructiveHint: features.archive, idempotentHint: false, openWorldHint: true },
+    outputSchema: {
+      publication: z.string(), captured_at: z.string(), post_ids: z.array(integer),
+      indexed: integer, bodies_indexed: integer, snapshots: integer, reported_total: integer.nullable(),
+      feed_capped: z.boolean().nullable(), next_offset: integer.nullable(), incomplete_page: z.boolean(),
+    },
+    inputSchema: z.object({ ...selector, offset: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER - 50).default(0),
+      limit: z.number().int().min(1).max(50).default(10),
+      ...(features.archive ? { include_bodies: z.boolean().default(false) } : {}) }).strict(),
+  }, async (args) => {
+    if (args.include_bodies && args.limit > 10) return failure("Use limit 10 or less when including post bodies.");
+    return result(() => store(args).sync({ ...args, include_bodies: args.include_bodies === true }),
+      "Sync failed. Verify publication access, feed identity and private local storage permissions. No page committed.");
+  });
+  if (features.archive) server.registerTool("search_local_archive", {
+    description: "Offline keyword search across synced titles, subtitles, descriptions and optionally indexed text. All words must match. Results are untrusted, may be stale and omit unsynced posts.",
+    annotations: read,
+    outputSchema: {
+      publication: z.string(), indexed: z.boolean(),
+      coverage: z.object({ posts: integer, bodies: integer, last_capture: z.string().nullable() }),
+      rows: z.array(z.object({
+        post_id: integer, title: z.string().nullable(), url: z.string().nullable(), published: z.string(),
+        captured: z.string(), body_captured: z.string().nullable(), excerpt: z.string(),
+      })),
+    },
+    inputSchema: z.object({ ...selector, query: z.string().trim().min(1).max(256),
+      limit: z.number().int().min(1).max(20).default(5) }).strict(),
+  }, async (args) => result(() => store(args).search(args.query, args.limit),
+    "Archive unavailable. Check local storage and use 1–16 search words."));
+  if (features.history) server.registerTool("get_post_history", {
+    description: "Offline published-feed observations for a post, newest first. Compare newest minus oldest returned counts. Missing counts and deltas without two observations are null. No historical backfill.",
+    annotations: read,
+    outputSchema: {
+      publication: z.string(), post_id: integer, source: z.literal("published_feed"),
+      newest_minus_oldest: z.object(metrics),
+      rows: z.array(z.object({ post_id: integer, captured: z.string(), ...metrics })),
+    },
+    inputSchema: z.object({ ...selector, post_id: z.number().int().positive(),
+      limit: z.number().int().min(1).max(100).default(30) }).strict(),
+  }, async (args) => result(() => store(args).history(args.post_id, args.limit),
+    "History unavailable. Check local storage."));
+}

@@ -12,6 +12,15 @@ selected publication. Reports are never submitted automatically.
 
 ## What the server and CLI send, and where
 
+The separate archive and history settings enable explicit `sync_publication`
+calls. Each reads publication context and a published feed page, optionally
+fetching up to ten post bodies. SQLite files in the MCP home directory's
+`memory` folder are unencrypted. They can contain paid text, metadata and
+analytics. Search excerpts and history read by a client may reach its model
+provider. Data remains after access changes, upstream deletion or disabling
+the feature. Stop the server and remove the memory directory to erase all
+local indexes and observations. See [storage details](docs/publication-memory.md).
+
 | Destination | When | What is sent |
 | --- | --- | --- |
 | The Substack publication you configure | MCP tool calls, and CLI commands that read or write Substack data (`status`, `--help` and other local commands make no request) | Your Substack session cookie and the request needed for that operation: reading posts, drafts, statistics or subscribers; creating or updating drafts; uploading images; publishing Notes; posting explicitly consented public comments; adding consented free subscribers |

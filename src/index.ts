@@ -162,6 +162,11 @@ async function main() {
   } else {
     const server = createServer(publications, { community, fetchRemoteImage: url => fetchRemoteImage(url) });
     const transport = new StdioServerTransport();
+    if (process.env.SUBSTACK_ARCHIVE === "1" || process.env.SUBSTACK_HISTORY === "1") {
+      const { memoryFeatures } = await import("./publication-memory.js");
+      const { registerMemory } = await import("./memory-tools.js");
+      registerMemory(server, publications.map((pub, i) => ({ ...pub, userId: pubCreds[i].userId })), memoryFeatures(process.env));
+    }
     // Registered before connect so a signal arriving during startup is still
     // handled; McpServer.close() is safe on a server that never connected.
     installShutdownHandlers(() => server.close(), true);

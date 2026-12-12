@@ -21,7 +21,7 @@ const npm = (args, cwd) => execFileSync(process.execPath, [process.env.npm_execp
 const requiredFiles = ['package.json', 'server.json', 'README.md', 'LICENSE', 'CHANGELOG.md',
   'docs/calendar-sync.md', 'docs/cloud-calendar-sync.md', 'docs/subscribers.md', 'docs/subscriber-step-up.md', 'docs/subscriber-export-design.md', 'docs/authoring.md', 'docs/export.md', 'docs/analytics-rankings.md', 'docs/analytics-to-draft.md', 'docs/remote-images.md', 'docs/draft-changes.md',
   'docs/workflow.md', 'docs/tool-contract.md', 'docs/draft-tags.md', 'docs/plugins.md', 'docs/containers.md',
-  'docs/compatibility.md', 'docs/compatibility-report.md', 'docs/release-checklist.md', 'docs/distribution.md', 'docs/typescript-api.md', 'docs/reader-sessions.md', 'docs/community-writes.md', 'docs/operator-cli.md', 'docs/http-transport.md', 'docs/errors.md', 'dist/index.js', 'dist/login.js'];
+  'docs/compatibility.md', 'docs/compatibility-report.md', 'docs/release-checklist.md', 'docs/distribution.md', 'docs/typescript-api.md', 'docs/reader-sessions.md', 'docs/community-writes.md', 'docs/operator-cli.md', 'docs/http-transport.md', 'docs/publication-memory.md', 'docs/errors.md', 'dist/index.js', 'dist/login.js'];
 let transport;
 try {
   const [packed] = JSON.parse(npm(['pack', '--json', '--ignore-scripts', '--pack-destination', scratch], process.cwd()));
@@ -152,6 +152,23 @@ try {
       return true;
     });
   }
+  transport = new StdioClientTransport({
+    command: process.execPath, args: [cli], stderr: 'pipe',
+    env: { ...doctorEnv, SUBSTACK_ARCHIVE: '1', SUBSTACK_HISTORY: '1' },
+  });
+  const memory = new Client({ name: 'memory-smoke', version: '1.0.0' });
+  await memory.connect(transport, { timeout: 10_000 });
+  const optional = (await memory.listTools()).tools.filter(t => ["get_post_history", "search_local_archive", "sync_publication"].includes(t.name));
+  assert.deepEqual(optional.map(t => t.name).sort(), ['get_post_history', 'search_local_archive', 'sync_publication']);
+  for (const tool of optional) {
+    assert.ok(tool.outputSchema);
+    assert.equal(tool.annotations.readOnlyHint, tool.name !== 'sync_publication');
+    assert.ok(!Object.hasOwn(tool.inputSchema.properties, 'publication'));
+  }
+  const empty = await memory.callTool({ name: 'search_local_archive', arguments: { query: 'example' } });
+  assert.equal(empty.structuredContent.coverage.posts, 0);
+  assert.ok(!existsSync(join(doctorEnv.SUBSTACK_MCP_HOME, 'memory')));
+  await memory.close();
   // Startup validates the same config as doctor. Its background auth read may
   // attempt the reserved .invalid host, bounded by the synthetic 100ms deadline.
   transport = new StdioClientTransport({ command: process.execPath, args: [resolve(installed, installedPkg.bin['substack-mcp'])], env: doctorEnv, stderr: 'pipe' });

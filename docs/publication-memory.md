@@ -1,0 +1,82 @@
+# Local archive and historical analytics
+
+Use a local stdio server with Node 22.13+ or Node 24 and built-in SQLite
+with FTS5. Neither the managing editor nor a voice profile is required.
+Set either or both variables in the server environment and restart.
+
+```json
+{
+  "env": {
+    "SUBSTACK_ARCHIVE": "1",
+    "SUBSTACK_HISTORY": "1"
+  }
+}
+```
+
+## First sync
+
+Ask your client to run the following MCP calls. Supply the same
+`publication` key on each call when multiple publications are configured.
+Omit it with one publication.
+
+```text
+sync_publication({"limit":20})
+search_local_archive({"query":"engineering leadership"})
+get_post_history({"post_id":42})
+```
+
+Use a returned post ID in place of 42. Sync reads publication context and
+one page of the published feed, newest first. It writes only locally. The
+default page size is 10 and the maximum is 50. Continue by passing the
+returned `next_offset` as `offset` until null. Check `incomplete_page`,
+`reported_total` and `feed_capped`. Separate pages can shift during a
+sync. Each page commits independently. An upstream failure leaves earlier
+pages intact. Repeat from offset zero to refresh recent posts.
+
+## Archive only
+
+`SUBSTACK_ARCHIVE=1` enables `search_local_archive`. By default sync indexes
+titles, subtitles and descriptions. To search the text of published posts
+too, explicitly request it for each page.
+
+```text
+sync_publication({"limit":5,"include_bodies":true})
+```
+
+This adds one detail read per post, up to ten. Body extraction strips
+markup on a best-effort basis. Text may include paywalled material and
+may be incomplete. Check `bodies_indexed`. Metadata refreshes retain any
+previously indexed text and its original `body_captured` timestamp.
+Refreshing bodies replaces that text, including clearing unavailable text.
+
+Search uses SQLite full-text ranking with extra weight on titles. Supply
+1–16 words. All words must match. Results include excerpts, links when
+available, capture times and index coverage. The default is five hits,
+maximum 20. Confirm current details with `get_post` before citing old work.
+
+## History only
+
+`SUBSTACK_HISTORY=1` enables `get_post_history`. Each explicit sync appends
+one observation per returned post. Run another sync covering the same posts
+later to measure changes. No historical data is reconstructed. The tool
+returns the newest 30 observations by default, up to 100, with the newest
+minus oldest returned values for views, sends, opens, signups and subscribes.
+Missing endpoint counts yield null deltas. Zero and negative changes are
+preserved. These published-feed totals can differ from email statistics.
+History alone stores post IDs, timestamps and counts without titles or text.
+
+## Storage and removal
+
+Both features use the same private SQLite file per configured publication
+key, origin and user ID under `~/.substack-mcp/memory/` (or
+`$SUBSTACK_MCP_HOME/memory/`). The sync checks the host and binds the
+database to the returned publication ID. Configured user IDs do not prove
+account identity. Use a different private MCP home for each trust boundary.
+Offline reads do not revalidate current access. SQLite files are unencrypted.
+No subscriber list, drafts, comments, credentials or voice files are copied
+into this database.
+
+There is no scheduler, automatic pruning or deletion reconciliation.
+Disabling either setting hides its tools and leaves its data on disk.
+To reset all local archive and analytics data, stop the server and remove
+only the `memory` subdirectory. Keep the rest of the MCP home intact.

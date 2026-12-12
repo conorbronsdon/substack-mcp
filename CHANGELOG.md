@@ -12,6 +12,9 @@ and the git tag history (`v0.1.0`–`v0.5.0`).
 - `login` reports a Chromium launch failure (browser not installed with `npx playwright install chromium`, or no desktop session) with that next step instead of the generic "Login or local saving failed".
 - The login Playwright setup hint, `docs/operator-cli.md` and `docs/subscriber-step-up.md` use `npx @conorbronsdon/substack-mcp`. The unscoped `npx substack-mcp` runs an unrelated npm package when this one is not installed in the current directory. The README still has unscoped commands; they change after #206.
 
+### Features
+- [Local archive and analytics history](docs/publication-memory.md) support optional SQLite sync, offline search and dated comparisons in stdio.
+
 ## [1.4.0] - 2026-11-17
 
 ### Added

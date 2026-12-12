@@ -15,13 +15,17 @@ To find available profiles and generate the environment settings locally:
 
 ```sh
 substack-mcp voice list
-substack-mcp voice config ~/.config/write-like-me/voice.newsletter.md
+substack-mcp voice config --register newsletter
 ```
 
 The first command lists matching filenames in `~/.config/write-like-me`.
 Pass a directory like `voice list .` to look in a project instead. It does
 not recurse or open files. The second command checks just the chosen file
-and prints a JSON configuration fragment. Its paths are private. It never
+and prints a JSON configuration fragment. The register shortcut selects
+`~/.config/write-like-me/voice.newsletter.md`. To use a project profile,
+run `substack-mcp voice config --register newsletter .` or pass the exact
+file with `substack-mcp voice config ./voice.md`. A missing register fails
+without falling back to another voice. Its paths are private. It never
 prints writing samples or modifies configuration. Both commands work offline
 without a login. Restart your local server after merging the settings.
 

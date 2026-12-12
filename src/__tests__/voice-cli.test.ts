@@ -62,3 +62,16 @@ it("fails as a unit on missing files, invalid data or duplicate publication keys
     expect(result.failure).not.toContain(dir);
   }
 });
+
+it("selects an exact named register in a project without falling back to voice.md", async () => {
+  const result = await command("config", "--register", "newsletter", dir);
+  expect(result.status).toBe(0);
+  expect(JSON.parse(result.output)).toEqual({ env: { SUBSTACK_VOICE_PROFILE: newsletter } });
+  for (const name of ["other", "", "../newsletter", "newsletter.md", "--map", "x/y"]) {
+    const invalid = await command("config", "--register", name, dir);
+    expect(invalid.status).toBe(2);
+    expect(invalid.output).toBeUndefined();
+    expect(invalid.failure).not.toContain(dir);
+  }
+  expect((await command("config", "--register", "newsletter", dir, "--map")).status).toBe(2);
+});

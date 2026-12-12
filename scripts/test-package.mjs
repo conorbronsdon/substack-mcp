@@ -181,6 +181,9 @@ try {
   const voiceConfig = JSON.parse(execFileSync(process.execPath, [cli, 'voice', 'config', profile],
     { env, encoding: 'utf8', timeout: 10_000 }));
   assert.deepEqual(voiceConfig, { env: { SUBSTACK_VOICE_PROFILE: profile } });
+  const registerConfig = JSON.parse(execFileSync(process.execPath,
+    [cli, 'voice', 'config', '--register', 'newsletter', scratch], { env, encoding: 'utf8', timeout: 10_000 }));
+  assert.deepEqual(registerConfig, voiceConfig);
   transport = new StdioClientTransport({
     command: process.execPath, args: [cli], stderr: 'pipe',
     env: { ...doctorEnv, ...voiceConfig.env, SUBSTACK_MANAGING_EDITOR: '1' },

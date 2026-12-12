@@ -473,7 +473,7 @@ explicit local setup step; installing the MCP does not start a background job.
 
 **Optional [voice and editorial workflows](docs/editorial.md)** for local stdio clients
 
-- Run `substack-mcp voice list` and `substack-mcp voice config ./voice.md` to check a profile and print local configuration without exposing its contents.
+- Run `substack-mcp voice list` and `substack-mcp voice config --register newsletter` (or `voice config ./voice.md`) to check a profile and print local configuration without exposing its contents.
 - Set `SUBSTACK_VOICE_PROFILE=~/.config/write-like-me/voice.md` to draft or check copy with `write_in_my_voice` using your existing [write-like-me](https://github.com/conorbronsdon/write-like-me) profile.
 - Set `SUBSTACK_MANAGING_EDITOR=1` to compare recent posts, check reader questions and plan the next issue with `managing_editor`.
 

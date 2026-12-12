@@ -2,6 +2,11 @@
 
 Configuration, credentials and client setup are in the [README](../README.md#setup).
 
+Use `profiles` for named publication sessions. For a Write Like Me writing
+profile, use `substack-mcp voice list` and
+`substack-mcp voice config --register newsletter`. Both work offline.
+See [voice setup](editorial.md) for project files and multiple publications.
+
 The examples call the `substack-mcp` command directly. A local
 `npm install @conorbronsdon/substack-mcp` does not put it on your `PATH`, so
 either install it globally (`npm install -g @conorbronsdon/substack-mcp`) or

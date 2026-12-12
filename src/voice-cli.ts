@@ -3,9 +3,12 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { isVoiceFilename, readVoice, voiceProfiles } from "./voice-profile.js";
 
+const defaultDirectory = "~/.config/write-like-me";
+
 const usage = [
   "Usage: substack-mcp voice list [directory]",
   "       substack-mcp voice config <voice.md>",
+  "       substack-mcp voice config --register <name> [directory]",
   "       substack-mcp voice config --map <publication>=<file> [--map <publication>=<file> ...]",
   "Offline. List filenames only in ~/.config/write-like-me or one directory. Config validates only selected files and prints a private MCP environment snippet containing paths. No file writes, account lookup or network.",
 ].join("\n");
@@ -19,7 +22,7 @@ export async function runVoice(args: string[], io = {
   const [action, ...values] = args;
   if (action === "list") {
     if (values.length > 1 || values[0]?.startsWith("-")) return invalid();
-    const dir = absolute(values[0] ?? "~/.config/write-like-me");
+    const dir = absolute(values[0] ?? defaultDirectory);
     try {
       const entries = await readdir(dir, { withFileTypes: true });
       const profiles = entries.filter(entry => entry.isFile() && isVoiceFilename(entry.name))
@@ -32,6 +35,13 @@ export async function runVoice(args: string[], io = {
     }
   }
   if (action !== "config" || !values.length) return invalid();
+  if (values[0] === "--register") {
+    const [, register, directory = defaultDirectory] = values;
+    if (values.length > 3 || !register || !/^[a-zA-Z0-9_][a-zA-Z0-9_-]*$/.test(register)
+        || !directory || directory.startsWith("-")) return invalid();
+    // Resolve only the requested register. Never fall back to another profile.
+    values.splice(0, values.length, join(absolute(directory), "voice." + register + ".md"));
+  }
   let env: NodeJS.ProcessEnv;
   let keys: string[];
   if (values.length === 1 && !values[0].startsWith("-")) {

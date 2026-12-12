@@ -368,6 +368,15 @@ concurrent edits can move results between pages.
 findings with severity/code/message, content counts and an editor link. It checks title,
 audience, JSON/body shape, image wrappers and HTTPS sources, and paywall count
 and edge placement. Unknown nodes and external images produce review warnings.
+
+The static review also points to affected top-level blocks, numbered from 1.
+It flags missing image descriptions, links that may fail in email, multiple
+link marks on one text run, unpaired footnotes and explicit placeholders
+such as `[TODO]` or `[INSERT LINK]` outside code. Review decorative images
+and intentional examples manually. Nested paywalls produce a structural
+error. These checks never visit a destination or quote private link targets.
+They also run on exported drafts and proposed updates.
+
 Bodies over two million characters, 10,000 nodes, or depth 100 are not fully
 checked; `counts.complete` is false and aggregate checks are skipped after a
 scan limit. Unknown-node warnings name up to five types for editor review.

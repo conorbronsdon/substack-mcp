@@ -1,3 +1,5 @@
+import { editorialChecks } from "./editorial-preflight.js";
+
 type Finding = { severity: "error" | "warning"; code: string; message: string };
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const knownNodes = new Set(["doc", "paragraph", "text", "bulletList", "orderedList", "listItem", "codeBlock", "hardBreak", "horizontalRule", "heading", "blockquote", "bullet_list", "ordered_list", "list_item", "code_block", "horizontal_rule", "hard_break", "captionedImage", "image2", "caption", "paywall", "footnote", "footnoteAnchor"]);
@@ -27,11 +29,14 @@ export function preflightDraft(draft: unknown, requestedId: number) {
     if (!object(root) || root.type !== "doc" || !Array.isArray(root.content)) add("error", "invalid_document", "Body must be a doc with a content array.");
     else {
       countsComplete = true;
-      const stack: { node: unknown; depth: number }[] = [{ node: root, depth: 0 }];
+      const editorial = editorialChecks();
+      const stack: { node: unknown; depth: number; block: number; inCode: boolean }[] =
+        [{ node: root, depth: 0, block: 0, inCode: false }];
       while (stack.length) {
-        const { node, depth } = stack.pop()!;
+        const { node, depth, block, inCode } = stack.pop()!;
         if (++nodes > 10_000 || depth > 100) { countsComplete = false; add("error", "structure_limit", "Body exceeds preflight structure limits; checks are incomplete."); break; }
         if (!object(node) || typeof node.type !== "string") { add("error", "invalid_node", "Body contains a node without a valid type."); continue; }
+        editorial.visit(node, depth, block, inCode);
         if (!knownNodes.has(node.type) && unknownTypes.size < 5) unknownTypes.add(node.type.slice(0, 80));
         if (node.type === "text") {
           if (typeof node.text !== "string") add("error", "invalid_text", "A text node is missing its text.");
@@ -51,9 +56,15 @@ export function preflightDraft(draft: unknown, requestedId: number) {
         }
         if (node.content !== undefined) {
           if (!Array.isArray(node.content)) add("error", "invalid_content", "A node content field is not an array.");
-          else for (const child of node.content) stack.push({ node: child, depth: depth + 1 });
+          else {
+            const code = inCode || node.type === "code_block" || node.type === "codeBlock";
+            for (let i = 0; i < node.content.length; i++) {
+              stack.push({ node: node.content[i], depth: depth + 1, block: depth === 0 ? i + 1 : block, inCode: code });
+            }
+          }
         }
       }
+      editorial.finish(countsComplete, add);
       if (unknownTypes.size) add("warning", "unrecognized_nodes", `Node types outside this focused check (up to five shown): ${[...unknownTypes].join(", ")}. Verify their rendering in Substack.`);
       if (countsComplete) {
         if (!textCharacters && !images) add("warning", "no_text_or_images", "No text or image content was found; inspect any embeds in the editor.");

@@ -11,6 +11,23 @@ unscoped `substack-mcp` package on npm is a different project, and
 `npx substack-mcp` downloads and runs it when this package is not installed in
 the current directory.
 
+## Preview a Note offline
+
+```sh
+substack-mcp notes preview note.md
+substack-mcp notes preview note.md --url https://example.com/story --html > preview.html
+```
+
+Run the installed command without publication credentials. The default
+JSON contains the converted body and optional attachment URL. Add `--html`
+for a local reading copy. Links and image references appear as text and
+no link card is fetched. Check the exit status before opening redirected
+output. Keep both formats private. This operation never saves a draft or
+publishes. The separate MCP tools `create_note` and `create_note_with_link`
+publish immediately.
+
+## Publication commands
+
 The CLI also exposes workflows through the same MCP handlers. Every command
 below is read-only except `drafts create`, which writes one private draft, and
 `images upload`, which uploads one image and returns a publicly fetchable URL:

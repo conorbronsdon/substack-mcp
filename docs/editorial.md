@@ -5,6 +5,18 @@ or neither in the MCP server's environment and restart the server. Your
 usual tools and four default prompts stay available. HTTP and Cloud Calendar
 sync do not expose these additions.
 
+## Try the offline tour
+
+From a repository checkout with Node 22.13+ or Node 24, run `npm ci`
+and then `npm run demo:editorial`. Installation downloads dependencies.
+The tour runs the local build with two fictional publications. It checks
+the default server, voice alone, editor alone, archive with history, and
+all features together. It needs no account and sends nothing to a model.
+Add `-- --show-prompt` to see the supplied-material calendar instructions.
+
+The [example guide](https://github.com/conorbronsdon/substack-mcp/tree/main/examples/editorial)
+also includes a post with an intentional placeholder and a sample Note.
+
 ## Bring your own voice
 
 Use [write-like-me](https://github.com/conorbronsdon/write-like-me) to

@@ -104,6 +104,7 @@
     "docs/operator-cli.md",
     "docs/http-transport.md",
     "docs/publication-memory.md",
+    "docs/agent-feedback.md",
     "docs/errors.md"
   ]
 }

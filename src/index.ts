@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { SubstackClient } from "./api/client.js";
 import { createServer, extraPublicReadOrigins, type PublicationConfig } from "./server.js";
 import { fetchRemoteImage } from "./utils/remote-image.js";
@@ -160,7 +161,13 @@ async function main() {
     const httpServer = startHttpServer(() => createServer(publications, { community, fetchRemoteImage: url => fetchRemoteImage(url) }), port, host, resolveHttpOptions(port));
     installShutdownHandlers(() => new Promise((resolve) => httpServer.close(() => resolve())), false);
   } else {
-    const server = createServer(publications, { community, fetchRemoteImage: url => fetchRemoteImage(url) });
+    let beforeRegistration: ((server: McpServer) => void) | undefined;
+    if (process.env.SUBSTACK_AGENT_FEEDBACK === "1") {
+      const { enableAgentFeedback, FeedbackLog, feedbackDir } = await import("./agent-feedback.js");
+      const log = new FeedbackLog(feedbackDir());
+      beforeRegistration = server => enableAgentFeedback(server, log);
+    }
+    const server = createServer(publications, { community, fetchRemoteImage: url => fetchRemoteImage(url), beforeRegistration });
     if (process.env.SUBSTACK_VOICE_PROFILE !== undefined || process.env.SUBSTACK_VOICE_PROFILES !== undefined ||
         process.env.SUBSTACK_MANAGING_EDITOR === "1") {
       const { registerEditorial } = await import("./editorial.js");
@@ -205,6 +212,11 @@ async function main() {
 
 async function run() {
   const args = process.argv.slice(2);
+  if (args[0] === "feedback") {
+    const { runFeedback } = await import("./agent-feedback.js");
+    process.exitCode = await runFeedback(args.slice(1));
+    return;
+  }
   if (args[0] === "notes") {
     const { runNotes } = await import("./note-cli.js");
     process.exitCode = await runNotes(args.slice(1));
@@ -265,7 +277,7 @@ async function run() {
     return runDoctor(args.slice(1));
   }
   if (args.length === 1 && ["--help", "-h"].includes(args[0])) {
-    console.log("Usage: substack-mcp [serve | login [options] | profiles list/migrate [options] | status [--json] | compatibility report [options] | doctor [--json] [--check-auth] | export <draft-id> [options] | notes preview <note.md> [--url <https-url>] [--html] | drafts list/get/create/preflight/export/plan/apply [options] | images upload <image-file> | --url <https-url> | posts search <query> | analytics post <id> | analytics rank [options] | subscribers count/get]\nWith no command, starts the MCP server. doctor checks configuration without network access; --check-auth adds a bounded read per publication. export saves Markdown and original JSON without changing Substack; run export --help. For reviewed updates, run drafts --help. Read commands: drafts list/get/preflight, posts search, analytics post/rank, subscribers count/get. drafts create writes one private, unpublished draft from a Markdown file. images upload sends one image to Substack's CDN and prints a publicly fetchable (unlisted) URL to use in drafts. Add --publication when needed. status is offline. compatibility report prints a shareable allowlisted diagnostic report; run compatibility --help. Login: substack-mcp login (substack-mcp-login remains an alias). Named sessions: profiles --help.");
+    console.log("Usage: substack-mcp [serve | login [options] | profiles list/migrate [options] | status [--json] | compatibility report [options] | doctor [--json] [--check-auth] | export <draft-id> [options] | notes preview <note.md> [--url <https-url>] [--html] | feedback list [--calls] [--limit <n>] | drafts list/get/create/preflight/export/plan/apply [options] | images upload <image-file> | --url <https-url> | posts search <query> | analytics post <id> | analytics rank [options] | subscribers count/get]\nWith no command, starts the MCP server. doctor checks configuration without network access; --check-auth adds a bounded read per publication. export saves Markdown and original JSON without changing Substack; run export --help. For reviewed updates, run drafts --help. Read commands: drafts list/get/preflight, posts search, analytics post/rank, subscribers count/get. drafts create writes one private, unpublished draft from a Markdown file. images upload sends one image to Substack's CDN and prints a publicly fetchable (unlisted) URL to use in drafts. Add --publication when needed. status is offline. compatibility report prints a shareable allowlisted diagnostic report; run compatibility --help. Login: substack-mcp login (substack-mcp-login remains an alias). Named sessions: profiles --help.");
     return;
   }
   if (args.length && !(args.length === 1 && args[0] === "serve")) {

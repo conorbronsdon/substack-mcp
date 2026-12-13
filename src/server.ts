@@ -70,6 +70,8 @@ export interface ServerOptions {
   community?: CommunityOptions;
   /** Enables upload_image's image_url. Node entrypoints pass fetchRemoteImage; the Worker does not. */
   fetchRemoteImage?: RemoteImageFetcher;
+  /** Opt-in local agent feedback (stdio only). Runs before any tool registers; see agent-feedback.ts. */
+  beforeRegistration?: (server: McpServer) => void;
 }
 
 export function extraPublicReadOrigins(): string[] {
@@ -93,6 +95,8 @@ export function createServer(publications: PublicationConfig[], options: ServerO
     version: packageMetadata.version,
   });
 
+  // Before any registration, so every tool, including optional ones registered later, gains `intent`.
+  options.beforeRegistration?.(server);
   const registerTool = contractRegistrar(server);
   const community = new CommunityWrites(options.community);
   const multi = publications.length > 1;

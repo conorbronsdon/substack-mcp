@@ -118,6 +118,8 @@ key, origin and user ID under `~/.substack-mcp/memory/` (or
 database to the returned publication ID. Configured user IDs do not prove
 account identity. Use a different private MCP home for each trust boundary.
 Offline reads do not revalidate current access. SQLite files are unencrypted.
+The owner-only permission checks (0700 directory, 0600 file) apply on macOS
+and Linux; on Windows the files inherit the folder's access rules.
 No subscriber list, drafts, comments, credentials or voice files are copied
 into this database.
 

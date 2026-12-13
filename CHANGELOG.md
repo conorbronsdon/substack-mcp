@@ -8,15 +8,18 @@ and the git tag history (`v0.1.0`–`v0.5.0`).
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-13
+
 ### Added
+- `plan_draft_update`, `update_draft` and `drafts plan/apply` accept literal `text_edits` (#229). Each edit replaces one unique text run inside a paragraph or heading. Paywalls, embeds and marks stay intact. The plan previews each change with bounded context. Ambiguous, split or overlapping matches fail closed before any write. The receipt binds the body, the edits and the resulting payload. Substack still receives one full-body PUT, so the existing concurrent-edit caveat applies.
+- CLI `notes preview <note.md> [--url <https-url>] [--html]` (#230) prints the Note JSON or an inert HTML approximation offline. It needs no credentials and has no send path. Both MCP Note tools still publish immediately and send the same payload as before.
+- CLI `drafts check <post.md> [--strict]` (#231) runs the static draft checks on a local Markdown file without a login or network call. `preflight_draft`, exports and draft plans gain bounded findings with block numbers: editorial placeholders, missing image descriptions, questionable link destinations, multiple link marks, unmatched footnotes and nested paywalls. The findings omit draft copy and link targets.
+- [Local archive and analytics history](docs/publication-memory.md) (#227): optional SQLite sync, offline search and dated comparisons over stdio, enabled with `SUBSTACK_ARCHIVE=1` or `SUBSTACK_HISTORY=1`. Requires Node 22.13+ or 24. Adds the `parse5` dependency.
 - Two independent, opt-in [local editorial workflows](docs/editorial.md). `write_in_my_voice` reads the selected write-like-me Markdown profile. `managing_editor` compares two groups of recent posts and helps plan the next issue. The default MCP catalog is unchanged.
 
 ### Fixed
 - `login` reports a Chromium launch failure (browser not installed with `npx playwright install chromium`, or no desktop session) with that next step instead of the generic "Login or local saving failed".
 - The login Playwright setup hint, `docs/operator-cli.md` and `docs/subscriber-step-up.md` use `npx @conorbronsdon/substack-mcp`. The unscoped `npx substack-mcp` runs an unrelated npm package when this one is not installed in the current directory. The README still has unscoped commands; they change after #206.
-
-### Features
-- [Local archive and analytics history](docs/publication-memory.md) support optional SQLite sync, offline search and dated comparisons in stdio.
 
 ## [1.4.0] - 2026-11-17
 

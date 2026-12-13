@@ -75,6 +75,12 @@ this feature. [Community-write setup and revocation](docs/community-writes.md).
   drives and network mounts cannot be detected, so name a file on a local disk. It
   prints counts and the run's settings, never
   subscriber values.
+- **Agent feedback (opt-in).** With `SUBSTACK_AGENT_FEEDBACK=1` on stdio,
+  `send_feedback` reports and a call log (tool name, optional intent, outcome,
+  duration; never arguments or results) are written to the MCP home directory's
+  `feedback` folder, owner-only on POSIX and capped at 5 MiB per file. They are
+  never sent anywhere. Agents are asked to use placeholders, but a report can
+  still contain user content. See [agent feedback](docs/agent-feedback.md).
 - **Logs and errors.** Session tokens and cookies are not printed. Error output
   can include messages returned by Substack or by the network layer (for example
   when authentication fails at startup or an export fails), so review error output

@@ -59,12 +59,35 @@ try {
   assert.match(execFileSync(process.execPath, [cli, '--help'], { env, encoding: 'utf8', timeout: 10_000 }), /Usage: substack-mcp/);
   assert.match(execFileSync(process.execPath, [cli, 'export', '--help'], { env, encoding: 'utf8', timeout: 10_000 }), /source\.json/);
   assert.throws(() => execFileSync(process.execPath, [cli, 'export', '-1'], { env, encoding: 'utf8', timeout: 10_000, stdio: 'pipe' }), error => error.status === 2);
+  const localPost = join(scratch, 'local post.md');
+  writeFileSync(localPost, 'Private opening.\n\n[TODO]');
+  const checkArgs = [cli, 'drafts', 'check', localPost];
+  const checkOpts = { env: { SUBSTACK_MCP_HOME: env.SUBSTACK_MCP_HOME }, encoding: 'utf8', timeout: 10_000, stdio: 'pipe' };
+  const review = JSON.parse(execFileSync(process.execPath, checkArgs, checkOpts));
+  assert.equal(review.findings[0].code, 'editorial_placeholder');
+  assert.equal(review.write_attempts, 0);
+  assert.ok(!JSON.stringify(review).includes('Private opening'));
+  assert.throws(() => execFileSync(process.execPath, [...checkArgs, '--strict'], checkOpts),
+    error => error.status === 1 && JSON.parse(error.stdout).ok === false);
   assert.match(execFileSync(process.execPath, [cli, 'drafts', '--help'], { env, encoding: 'utf8', timeout: 10_000 }), /drafts apply/);
   assert.throws(() => execFileSync(process.execPath, [cli, 'drafts', 'apply'], { env, encoding: 'utf8', timeout: 10_000, stdio: 'pipe' }), error => error.status === 2);
   assert.match(execFileSync(process.execPath, [cli, 'login', '--help'], { env, encoding: 'utf8', timeout: 10_000 }), /--profile/);
   assert.match(execFileSync(process.execPath, [cli, 'profiles', '--help'], { env, encoding: 'utf8', timeout: 10_000 }), /SUBSTACK_PROFILES/);
   assert.deepEqual(JSON.parse(execFileSync(process.execPath, [cli, 'profiles', 'list'], { env, encoding: 'utf8', timeout: 10_000 })).profiles, []);
   assert.throws(() => execFileSync(process.execPath, [cli, 'status', '--json'], { env: { ...env, SUBSTACK_PROFILES: 'missing' }, encoding: 'utf8', timeout: 10_000, stdio: 'pipe' }), error => error.status === 1);
+  // Preview must work from the installed package with no publication configured.
+  const notePath = join(scratch, 'offline note.md');
+  writeFileSync(notePath, '**Offline** [example](https://example.invalid/note)');
+  const previewArgs = [cli, 'notes', 'preview', notePath, '--url', 'https://example.invalid/card'];
+  const offline = { env: { SUBSTACK_MCP_HOME: env.SUBSTACK_MCP_HOME }, encoding: 'utf8', timeout: 10_000 };
+  const noteResult = JSON.parse(execFileSync(process.execPath, previewArgs, offline));
+  assert.equal(noteResult.command, 'notes preview');
+  assert.equal(noteResult.write_attempts, 0);
+  assert.equal(noteResult.attachment_url, 'https://example.invalid/card');
+  assert.equal(noteResult.body_json.content[0].content[0].text, 'Offline');
+  const noteHtml = execFileSync(process.execPath, [...previewArgs, '--html'], offline);
+  assert.match(noteHtml, /<strong>Offline<\/strong>/);
+  assert.doesNotMatch(noteHtml, /<(?:a|img|script)\b/i);
   const doctorEnv = { ...env, SUBSTACK_PUBLICATION_URL: 'https://example.invalid', SUBSTACK_USER_ID: '1' };
   assert.match(execFileSync(process.execPath, [cli, 'compatibility', '--help'], { env, encoding: 'utf8', timeout: 10_000 }), /Offline by default/);
   const report = JSON.parse(execFileSync(process.execPath, [cli, 'compatibility', 'report'], { env: doctorEnv, encoding: 'utf8', timeout: 10_000 }));

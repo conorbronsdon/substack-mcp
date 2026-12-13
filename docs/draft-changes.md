@@ -89,3 +89,36 @@ pre-write failures; 2 for usage/input-file errors; 3 for unverified apply; 4 for
 conflicting readback. Operational errors are JSON on stderr; results are JSON
 on stdout. `drafts --help` is offline. Inspect ambiguous outcomes before any
 further write; do not automatically retry the command.
+
+## Correct text while keeping native blocks
+
+Use the same object for MCP planning or a CLI changes file. For example, to
+correct two names without replacing the entire draft from Markdown:
+
+~~~json
+{
+  "draft_id": 42,
+  "text_edits": [
+    { "find": "Acme Comapny", "replace": "Acme Company" },
+    { "find": "March 32", "replace": "March 31" }
+  ]
+}
+~~~
+
+Read the plan's `text_edit_previews` for the zero-based content path, exact replacements
+and nearby text. Confirm the link target separately when editing a link label.
+The replacement inherits existing marks. Markdown characters stay literal.
+All matches refer to the original, so replacements never feed into later finds.
+
+- Each find must occur exactly once within a single paragraph or heading text
+  run, including in lists and quotes. Matching is case-sensitive. Include more
+  context to disambiguate. Text split by a formatting boundary cannot be matched.
+- Use 1–16 non-overlapping pairs of nonempty, single-line strings up to 512
+  UTF-16 units each. You can also edit metadata. Omit `body` and leave
+  `allow_unsupported` false.
+- Paywalls, embeds and other opaque blocks are preserved. The tool only changes
+  selected JSON string tokens. It refuses ambiguous tokens (including repeated
+  metadata), malformed content and oversized documents. For unsupported edits,
+  use the Substack editor.
+- Substack still receives a full draft body in one PUT. The same stale check,
+  readback and concurrent editing limitations apply.

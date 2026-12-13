@@ -20,7 +20,7 @@ Create and manage your Substack newsletter from your AI assistant or terminal. P
 
 The demo runs actual MCP handlers against offline sample data. No live API calls or publication occur. Follow the [draft workflow](docs/workflow.md) to create, find, export and review a post.
 
-**Draft-only long-form posts; explicit public actions:** This server cannot publish or delete long-form posts. Post tools create and edit drafts only; you review and publish manually through Substack's editor. Public community comments/restacks are separately [experimental and consent-gated](docs/community-writes.md). Substack **Notes** also publish publicly: `create_note` and `create_note_with_link` publish short-form Notes immediately, because Notes have no draft state on Substack. Treat the Note tools as public-publish actions — there is no preview step and no undo from this server. The split is proportionate review, the piece of trust infrastructure for agents this server cares most about: the high-stakes surface gets a human gate, and the exception is stated loudly.
+**Draft-only long-form posts; explicit public actions:** This server cannot publish or delete long-form posts. Post tools create and edit drafts only; you review and publish manually through Substack's editor. Public community comments/restacks are separately [experimental and consent-gated](docs/community-writes.md). Substack **Notes** also publish publicly: `create_note` and `create_note_with_link` publish short-form Notes immediately, because Notes have no draft state on Substack. Treat the Note tools as public-publish actions — there is no automatic preview step and no undo from this server. For a separate offline check, run `substack-mcp notes preview note.md`. The split is proportionate review, the piece of trust infrastructure for agents this server cares most about: the high-stakes surface gets a human gate, and the exception is stated loudly.
 
 This server imposes no Bestseller-status check. Use an authenticated account with permission to manage the publication; individual operations depend on your Substack access. Connect through local stdio or self-hosted HTTP.
 
@@ -364,10 +364,34 @@ controls matching and indexing: this is not a guaranteed full-text scan. Use
 `get_post` or `get_draft` to retrieve full content. Pagination is not a snapshot;
 concurrent edits can move results between pages.
 
+To check a local Markdown body before creating a draft, run
+
+```sh
+substack-mcp drafts check post.md
+substack-mcp drafts check post.md --strict
+```
+
+The installed CLI converts the file and runs the same static body checks
+offline. No login, uploads or draft writes are involved. JSON output includes
+counts, findings by editor block and unsupported Markdown by source line
+and column. It omits your source text. Exit 0 means no blocking findings.
+Unsupported Markdown and errors exit 1, as do warnings with `--strict`.
+Invalid input exits 2. Choose a regular UTF-8 file up to 1 MiB and
+200,000 characters. Title, audience and Substack rendering still need review.
+
 `preflight_draft` accepts `draft_id`, reads it once, and returns `checks_passed`,
 findings with severity/code/message, content counts and an editor link. It checks title,
 audience, JSON/body shape, image wrappers and HTTPS sources, and paywall count
 and edge placement. Unknown nodes and external images produce review warnings.
+
+The static review also points to affected top-level blocks, numbered from 1.
+It flags missing image descriptions, links that may fail in email, multiple
+link marks on one text run, unpaired footnotes and explicit placeholders
+such as `[TODO]` or `[INSERT LINK]` outside code. Review decorative images
+and intentional examples manually. Nested paywalls produce a structural
+error. These checks never visit a destination or quote private link targets.
+They also run on exported drafts and proposed updates.
+
 Bodies over two million characters, 10,000 nodes, or depth 100 are not fully
 checked; `counts.complete` is false and aggregate checks are skipped after a
 scan limit. Unknown-node warnings name up to five types for editor review.
@@ -401,6 +425,7 @@ In 0.9, call `plan_draft_update`, review its output, then call `update_draft` wi
 the same fields and returned receipt. Published or known stale drafts are
 rejected. The read/write race remains; check readback outcomes and review in
 Substack. The CLI shares this flow through `drafts plan` and `drafts apply`.
+Use `text_edits` for literal corrections that keep native blocks and formatting.
 See [draft changes and migration](docs/draft-changes.md) for examples and limits.
 
 ### Public community writes (experimental)
@@ -417,6 +442,24 @@ Both tools check the authenticated identity before writing, attempt one POST,
 and report bounded readback outcomes without automatic retries. The endpoints
 have source evidence; live verification remains pending. See
 [setup, credential routing, consent and limitations](docs/community-writes.md).
+
+### Preview a Note offline
+
+```sh
+substack-mcp notes preview note.md
+substack-mcp notes preview note.md --url https://example.com/article --html > preview.html
+```
+
+Open the optional HTML file locally. It approximates formatting and shows link
+destinations, image placeholders and the proposed card URL without fetching
+them. The default JSON includes the same converted Note body used by the public
+tools. Keep both outputs private. No login, network, upload or publication is
+involved. There is no saved Substack draft or approval token.
+
+Use a regular UTF-8 Markdown file up to 1 MiB and 200,000 characters. The
+optional card URL must use HTTPS without credentials. Errors go to stderr
+with exit code 2. Review the final text and destination separately before any
+public action.
 
 ### Publish (Notes — public immediately)
 

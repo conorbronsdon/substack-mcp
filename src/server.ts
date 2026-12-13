@@ -11,6 +11,7 @@ import {
 import { buildAnnotations } from "./annotations.js";
 import { registerPromptsAndResources } from "./prompts.js";
 import { consentEvidenceSchema, subscriberSearchInput, SubscriberSearchError, SubscriberLookupError, type ConsentEvidence } from "./api/subscribers.js";
+import { prepareNote } from "./utils/note-preview.js";
 import { convertMarkdown, type MarkdownConversion } from "./utils/markdown-to-prosemirror.js";
 import { fileToDataUri } from "./utils/image.js";
 import { RemoteImageError, type RemoteImageFetcher } from "./utils/remote-image-errors.js";
@@ -924,14 +925,10 @@ export function createServer(publications: PublicationConfig[], options: ServerO
     async ({ body, publication }: { body: string; publication?: string }) => {
       // A blank body converts to one empty paragraph, which would publish an
       // empty public Note immediately. Refuse it before any request.
-      if (body.trim() === "") return invalidInput("Note body is empty or whitespace only. No Note was created.", { write_attempts: 0 });
-      const conversion = convertMarkdown(body, "note");
+      const prepared = prepareNote(body);
+      if (!prepared) return invalidInput("Note body is empty or whitespace only. No Note was created.", { write_attempts: 0 });
+      const { conversion, bodyJson } = prepared;
       if (conversion.unsupported_nodes.length) return conversionError(conversion, true);
-      const bodyJson = {
-        type: "doc" as const,
-        attrs: { schemaVersion: "v1" as const },
-        content: conversion.document.content,
-      };
       const note = await clientFor(publication).createNote(bodyJson);
       return {
         content: [
@@ -968,15 +965,11 @@ export function createServer(publications: PublicationConfig[], options: ServerO
       // Same rule as create_note: a blank body would publish an empty paragraph
       // with the link card, immediately and publicly. Refuse before the
       // attachment or the Note is created.
-      if (body.trim() === "") return invalidInput("Note body is empty or whitespace only. No Note or link attachment was created.", { write_attempts: 0 });
+      const prepared = prepareNote(body);
+      if (!prepared) return invalidInput("Note body is empty or whitespace only. No Note or link attachment was created.", { write_attempts: 0 });
       const client = clientFor(publication);
-      const conversion = convertMarkdown(body, "note");
+      const { conversion, bodyJson } = prepared;
       if (conversion.unsupported_nodes.length) return conversionError(conversion, true);
-      const bodyJson = {
-        type: "doc" as const,
-        attrs: { schemaVersion: "v1" as const },
-        content: conversion.document.content,
-      };
       const attachment = await client.createNoteAttachment(url);
       const note = await client.createNote(bodyJson, [attachment.id]);
       return {

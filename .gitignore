@@ -20,3 +20,9 @@ Thumbs.db
 .wrangler/
 .dev.vars*
 cloud/worker-configuration.d.ts
+
+# Local write-like-me profiles
+voice.md
+voice.*.md
+voice.json
+voice.*.json

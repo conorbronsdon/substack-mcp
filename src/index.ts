@@ -161,6 +161,11 @@ async function main() {
     installShutdownHandlers(() => new Promise((resolve) => httpServer.close(() => resolve())), false);
   } else {
     const server = createServer(publications, { community, fetchRemoteImage: url => fetchRemoteImage(url) });
+    if (process.env.SUBSTACK_VOICE_PROFILE !== undefined || process.env.SUBSTACK_VOICE_PROFILES !== undefined ||
+        process.env.SUBSTACK_MANAGING_EDITOR === "1") {
+      const { registerEditorial } = await import("./editorial.js");
+      registerEditorial(server, publications, process.env);
+    }
     const transport = new StdioServerTransport();
     // Registered before connect so a signal arriving during startup is still
     // handled; McpServer.close() is safe on a server that never connected.
@@ -205,6 +210,11 @@ async function run() {
   if (args[0] === "login") {
     const { runLogin } = await import("./login.js");
     process.exitCode = await runLogin(args.slice(1));
+    return;
+  }
+  if (args[0] === "voice") {
+    const { runVoice } = await import("./voice-cli.js");
+    process.exitCode = await runVoice(args.slice(1));
     return;
   }
   if (args[0] === "profiles") {

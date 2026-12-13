@@ -8,6 +8,9 @@ and the git tag history (`v0.1.0`–`v0.5.0`).
 
 ## [Unreleased]
 
+### Added
+- Two independent, opt-in [local editorial workflows](docs/editorial.md). `write_in_my_voice` reads the selected write-like-me Markdown profile. `managing_editor` compares two groups of recent posts and helps plan the next issue. The default MCP catalog is unchanged.
+
 ### Fixed
 - `login` reports a Chromium launch failure (browser not installed with `npx playwright install chromium`, or no desktop session) with that next step instead of the generic "Login or local saving failed".
 - The login Playwright setup hint, `docs/operator-cli.md` and `docs/subscriber-step-up.md` use `npx @conorbronsdon/substack-mcp`. The unscoped `npx substack-mcp` runs an unrelated npm package when this one is not installed in the current directory. The README still has unscoped commands; they change after #206.

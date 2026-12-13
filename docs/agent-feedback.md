@@ -18,15 +18,18 @@ When enabled:
   `category` (`tool_error`, `missing_capability`, `confusing_output`,
   `documentation`, `other`) and `severity` (`blocked`, `worked_around`,
   `friction`). The description asks for placeholders instead of names, IDs or
-  draft text, and says not to retry a failed report. The tool returns only
-  `recorded: true` or an error.
-- **Every tool gains an optional `intent`.** It's a phrase of at most 200
-  characters naming the goal of the call. An empty value is ignored and a longer one is truncated, so it can never fail the call. The server removes it before the
-  tool runs, so it never changes behaviour, a draft payload or a
+  draft text, and says not to retry a failed report. It returns
+  `recorded: true`, or an error with `recorded: false`. A report goes only to
+  the feedback file; `send_feedback` itself gets no call-log line.
+- **Every tool except `send_feedback` gains an optional `intent`.** It's a
+  phrase of at most 200 characters naming the goal of the call. An empty or
+  non-string value is ignored and a longer one is truncated, so it can never
+  fail the call. The server removes it before the tool runs, so it never changes behaviour, a draft payload or a
   `plan_draft_update` receipt.
-- **Each call appends one line to a call log:** tool name, intent if given,
+- **Each call to those tools appends one line to a call log:** tool name, intent if given,
   outcome (`ok`, `tool_error` or `error`) and duration. Other arguments and
-  results are never logged.
+  results are never logged, but an agent can still put user content in an
+  `intent`.
 
 The default catalog (39 tools) and its schemas are unchanged when the setting
 is off.

@@ -87,9 +87,9 @@ explicit retry. `posts search` returns one bounded page with the continuation
 fields of `search_posts`, and `drafts preflight` runs the static checks of
 `preflight_draft`; neither approves publication. `drafts check <post.md>` runs
 the same static checks on a local Markdown file with no login, publication or
-network call. It exits 1 when the Markdown has unsupported nodes or
-structural errors (or warnings with `--strict`), and 2 for bad arguments, an
-unreadable or empty file, or Markdown that cannot be converted.
+network call. It exits 1 when the Markdown converts but has unsupported nodes
+or failing checks (errors, or any finding with `--strict`), and 2 for bad
+arguments, an unreadable or blank file, or Markdown that cannot be converted.
 
 `images upload <image-file>` reads one local image (`.png`, `.jpg`, `.jpeg`,
 `.gif`, `.webp`, `.svg`, `.bmp`, `.avif`, `.tif` or `.tiff`, at most 25 MB) and

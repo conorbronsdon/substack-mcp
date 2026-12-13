@@ -161,6 +161,11 @@ async function main() {
     installShutdownHandlers(() => new Promise((resolve) => httpServer.close(() => resolve())), false);
   } else {
     const server = createServer(publications, { community, fetchRemoteImage: url => fetchRemoteImage(url) });
+    if (process.env.SUBSTACK_VOICE_PROFILE !== undefined || process.env.SUBSTACK_VOICE_PROFILES !== undefined ||
+        process.env.SUBSTACK_MANAGING_EDITOR === "1") {
+      const { registerEditorial } = await import("./editorial.js");
+      registerEditorial(server, publications, process.env);
+    }
     const transport = new StdioServerTransport();
     if (process.env.SUBSTACK_ARCHIVE === "1" || process.env.SUBSTACK_HISTORY === "1") {
       // node:sqlite ships unflagged from Node 22.13; engines still admits 22.0 for the default catalog.
@@ -200,6 +205,11 @@ async function main() {
 
 async function run() {
   const args = process.argv.slice(2);
+  if (args[0] === "notes") {
+    const { runNotes } = await import("./note-cli.js");
+    process.exitCode = await runNotes(args.slice(1));
+    return;
+  }
   if (args[0] === "compatibility") {
     const { runCompatibility } = await import("./compatibility-cli.js");
     process.exitCode = await runCompatibility(args.slice(1));
@@ -208,6 +218,11 @@ async function run() {
   if (args[0] === "login") {
     const { runLogin } = await import("./login.js");
     process.exitCode = await runLogin(args.slice(1));
+    return;
+  }
+  if (args[0] === "voice") {
+    const { runVoice } = await import("./voice-cli.js");
+    process.exitCode = await runVoice(args.slice(1));
     return;
   }
   if (args[0] === "profiles") {
@@ -250,7 +265,7 @@ async function run() {
     return runDoctor(args.slice(1));
   }
   if (args.length === 1 && ["--help", "-h"].includes(args[0])) {
-    console.log("Usage: substack-mcp [serve | login [options] | profiles list/migrate [options] | status [--json] | compatibility report [options] | doctor [--json] [--check-auth] | export <draft-id> [options] | drafts list/get/create/preflight/export/plan/apply [options] | images upload <image-file> | --url <https-url> | posts search <query> | analytics post <id> | analytics rank [options] | subscribers count/get]\nWith no command, starts the MCP server. doctor checks configuration without network access; --check-auth adds a bounded read per publication. export saves Markdown and original JSON without changing Substack; run export --help. For reviewed updates, run drafts --help. Read commands: drafts list/get/preflight, posts search, analytics post/rank, subscribers count/get. drafts create writes one private, unpublished draft from a Markdown file. images upload sends one image to Substack's CDN and prints a publicly fetchable (unlisted) URL to use in drafts. Add --publication when needed. status is offline. compatibility report prints a shareable allowlisted diagnostic report; run compatibility --help. Login: substack-mcp login (substack-mcp-login remains an alias). Named sessions: profiles --help.");
+    console.log("Usage: substack-mcp [serve | login [options] | profiles list/migrate [options] | status [--json] | compatibility report [options] | doctor [--json] [--check-auth] | export <draft-id> [options] | notes preview <note.md> [--url <https-url>] [--html] | drafts list/get/create/preflight/export/plan/apply [options] | images upload <image-file> | --url <https-url> | posts search <query> | analytics post <id> | analytics rank [options] | subscribers count/get]\nWith no command, starts the MCP server. doctor checks configuration without network access; --check-auth adds a bounded read per publication. export saves Markdown and original JSON without changing Substack; run export --help. For reviewed updates, run drafts --help. Read commands: drafts list/get/preflight, posts search, analytics post/rank, subscribers count/get. drafts create writes one private, unpublished draft from a Markdown file. images upload sends one image to Substack's CDN and prints a publicly fetchable (unlisted) URL to use in drafts. Add --publication when needed. status is offline. compatibility report prints a shareable allowlisted diagnostic report; run compatibility --help. Login: substack-mcp login (substack-mcp-login remains an alias). Named sessions: profiles --help.");
     return;
   }
   if (args.length && !(args.length === 1 && args[0] === "serve")) {

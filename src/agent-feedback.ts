@@ -12,7 +12,7 @@ export const FEEDBACK_FILE = "feedback.jsonl";
 export const CALLS_FILE = "calls.jsonl";
 
 // Deliberately lenient: an empty or long intent must never fail the call it rides on.
-export const intentField = z.string().optional()
+export const intentField = z.string().optional().catch(undefined)
   .describe("Optional. A short phrase (up to 200 characters) naming the high-level goal of this call, not the user's words, names or content. Stored only in this server's local log; it never changes what the tool does.");
 const cleanIntent = (value: unknown) => typeof value === "string" && value.trim() ? value.trim().slice(0, 200) : undefined;
 
@@ -56,9 +56,9 @@ export class FeedbackLog {
     const path = this.file(name, false);
     if (!path) return [];
     // Skip a truncated or interleaved line instead of hiding every good record.
-    return readFileSync(path, "utf8").split("\n").filter(Boolean).slice(-limit).flatMap(line => {
+    return readFileSync(path, "utf8").split("\n").filter(Boolean).flatMap(line => {
       try { return [JSON.parse(line)]; } catch { return []; }
-    });
+    }).slice(-limit);
   }
 }
 

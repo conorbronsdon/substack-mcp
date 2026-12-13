@@ -117,14 +117,14 @@ describe("agent feedback when enabled", () => {
     const fetcher = vi.fn(); vi.stubGlobal("fetch", fetcher);
     const c = await connected(dir);
     try {
-      for (const intent of ["", "   ", "y".repeat(5000)]) {
+      for (const intent of ["", "   ", null, 123, { goal: "x" }, "y".repeat(5000)]) {
         const result = await c.client.callTool({ name: "create_post_comment", arguments: {
           post_id: 42, body: "example comment", account_user_id: 7, intent } });
         expect(result.isError, JSON.stringify(intent).slice(0, 20)).not.toBe(true);
       }
       const calls = lines(join(dir, CALLS_FILE));
-      expect(calls.slice(0, 2).every(call => !("intent" in call))).toBe(true);
-      expect(calls[2].intent).toHaveLength(200);
+      expect(calls.slice(0, 5).every(call => !("intent" in call))).toBe(true);
+      expect(calls[5].intent).toHaveLength(200);
     } finally { await c.close(); }
   });
 
@@ -148,6 +148,7 @@ describe("agent feedback when enabled", () => {
     appendFileSync(join(dir, FEEDBACK_FILE), "{\"truncated\n");
     log.append(FEEDBACK_FILE, { message: "second" });
     expect(log.read(FEEDBACK_FILE, 10).map((r: any) => r.message)).toEqual(["first", "second"]);
+    expect(log.read(FEEDBACK_FILE, 2).map((r: any) => r.message)).toEqual(["first", "second"]);
   });
 
   it("rejects empty or oversized reports before writing", async () => {

@@ -8,6 +8,8 @@ and the git tag history (`v0.1.0`–`v0.5.0`).
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-13
+
 ### Added
 - Opt-in [agent feedback](docs/agent-feedback.md) for local stdio. `SUBSTACK_AGENT_FEEDBACK=1` adds a `send_feedback` tool and an optional `intent` field on every tool. The field is stripped before the tool runs. Reports and a call log (tool, intent, outcome, duration; never other arguments or results) stay in a private local folder, read with `substack-mcp feedback list`. Nothing is sent anywhere, and the default catalog is unchanged.
 

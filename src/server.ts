@@ -345,7 +345,7 @@ export function createServer(publications: PublicationConfig[], options: ServerO
   }));
 
   registerTool("preflight_draft", {
-    description: "Read a draft and check title, audience, body structure, images and paywalls. Static review aid only: never modifies or publishes; does not guarantee rendering, link availability or publish readiness. Review the findings in Substack. Set substack_check=true to also read Substack's own prepublish errors and suggestions (one extra read), reported separately as substack_check.",
+    description: "Read a draft and check title, audience, structure, links, alternative text, placeholders, footnote pairs and paywalls. Static review aid only: never modifies or publishes; does not guarantee rendering, link availability or publish readiness. Review the findings in Substack. Set substack_check=true to also read Substack's own prepublish errors and suggestions (one extra read), reported separately as substack_check.",
     inputSchema: {
       draft_id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
       substack_check: z.boolean().default(false).describe("Also read Substack's own prepublish validator for this draft (read-only, one extra request). Undocumented endpoint: a failure returns substack_check.status \"unavailable\" and the static checks still return."),

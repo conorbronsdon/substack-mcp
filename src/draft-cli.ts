@@ -12,7 +12,14 @@ async function readJson(path: string): Promise<unknown> {
 
 export async function runDrafts(args: string[], load: () => ReturnType<typeof resolvePublications> | Promise<ReturnType<typeof resolvePublications>> = resolveSelectedPublications,
   io = { out: (text: string) => console.log(text), error: (text: string) => console.error(text) }): Promise<number> {
-  if (args.length === 1 && ["--help", "-h"].includes(args[0])) { io.out(usage); return 0; }
+  if (args[0] === "check") {
+    const { checkFile } = await import("./draft-check.js");
+    return checkFile(args.slice(1), io);
+  }
+  if (args.length === 1 && ["--help", "-h"].includes(args[0])) {
+    io.out(usage + "\nOffline: substack-mcp drafts check <post.md> [--strict] checks local content without creating a draft.");
+    return 0;
+  }
   const action = args[0];
   const options: Record<string, string> = {};
   if (!["plan", "apply"].includes(action)) { io.error(usage); return 2; }

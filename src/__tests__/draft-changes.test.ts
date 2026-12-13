@@ -342,3 +342,57 @@ describe("single-attempt draft readback outcomes", () => {
     expect(client.writeDraft).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("native text edits", () => {
+  const body = ' {\n "type":"doc","content":[{"type":"heading","content":[{"type":"text","text":"A heading"}]},' +
+    '{"type":"paywall"},{"type":"unknown_widget","attrs":{"id":9999999999999999999,"caption":"untouched"}},' +
+    '{"type":"blockquote","content":[{"type":"paragraph","content":[{"type":"text","marks":[{"type":"link","attrs":{"href":"https://example.com"}}],"text":"A \\u0074ypo in a link 👋"}]}]}]}\n';
+  const change = { draft_id: 42, text_edits: [{ find: "typo", replace: "fix" }, { find: "link", replace: "$& **label**" }] };
+  it("shows bounded context, preserves the untouched bytes and existing marks, and verifies readback", async () => {
+    const f = fixture({ draft_body: body });
+    const plan = await planDraftUpdate(f.client, change, "example");
+    expect(f.client.writeDraft).not.toHaveBeenCalled();
+    expect(plan.proposed_markdown_preview).toBeNull();
+    expect(plan.text_edit_previews?.[0]).toEqual({ path: [3, 0, 0], left_context: "A ", find: "typo", replace: "fix", right_context: " in a link 👋" });
+    const result = await applyDraftUpdate(f.client, { ...change, receipt: plan.receipt }, "example");
+    expect(result).toMatchObject({ status: "verified", write_attempts: 1, changed_fields: ["body"] });
+    expect(f.client.writeDraft).toHaveBeenCalledWith(42, { draft_body: body.replace("A \\u0074ypo in a link 👋", () => "A fix in a $& **label** 👋") });
+  });
+  it("binds the original body and exact edits, including their order", async () => {
+    const f = fixture({ draft_body: body });
+    const { receipt } = await planDraftUpdate(f.client, change, "example");
+    await expect(applyDraftUpdate(f.client, { ...change, text_edits: change.text_edits.slice().reverse(), receipt }, "example"))
+      .rejects.toMatchObject({ code: "payload_changed" });
+    f.setState({ ...f.state, draft_body: body + " " });
+    await expect(applyDraftUpdate(f.client, { ...change, receipt }, "example")).rejects.toMatchObject({ code: "stale_draft" });
+    expect(f.client.writeDraft).not.toHaveBeenCalled();
+  });
+  it("preserves raw escaped text for no-ops", async () => {
+    const f = fixture({ draft_body: body });
+    const same = { draft_id: 42, text_edits: [{ find: "typo", replace: "typo" }] };
+    const { receipt } = await planDraftUpdate(f.client, same, "example");
+    expect(await applyDraftUpdate(f.client, { ...same, receipt }, "example")).toMatchObject({ code: "no_changes" });
+    expect(f.client.writeDraft).not.toHaveBeenCalled();
+  });
+  it.each([
+    { body: "overwrite" }, { allow_unsupported: true }, { text_edits: [] },
+    { text_edits: [{ find: "a", replace: "" }] }, { text_edits: [{ find: "a", replace: "b\nc" }] },
+    { text_edits: [{ find: "", replace: "c" }] }, { text_edits: [{ find: "a", replace: "\ud800" }] },
+  ])("rejects invalid or conflicting input before reads (%#)", async extra => {
+    const { client } = fixture();
+    await expect(planDraftUpdate(client, { ...change, ...extra }, "example")).rejects.toMatchObject({ code: "invalid_input" });
+    expect(client.getDraft).not.toHaveBeenCalled();
+  });
+  it.each([
+    [body, ["A "]], [body, ["typo", "po in"]], [body, ["missing"]], [body, ["untouched"]],
+    [body.replace("paragraph", "code_block"), ["typo"]],
+    [body.replace("untouched", "A typo in a link 👋"), ["typo"]],
+    [body.replace("A heading", "aaa"), ["aa"]], ["{", ["a"]], [null, ["a"]],
+    [body.replace("A heading", 'A"},{"type":"text","text":" heading'), ["A heading"]],
+  ] as const)("refuses ambiguous, overlapping, missing or unsupported text (%#)", async (draft_body, finds) => {
+    const { client } = fixture({ draft_body });
+    await expect(planDraftUpdate(client, { draft_id: 42, text_edits: finds.map(find => ({ find, replace: "new" })) }, "example"))
+      .rejects.toMatchObject({ code: "unsafe_text_edit" });
+    expect(client.writeDraft).not.toHaveBeenCalled();
+  });
+});

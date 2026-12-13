@@ -5075,6 +5075,32 @@ exports[`stable output contracts > classifies any public schema drift as potenti
           "maxLength": 10000,
           "type": "string",
         },
+        "text_edits": {
+          "description": "Literal, unique replacements within individual paragraph or heading text runs. No Markdown, overlap, deletion, body or allow_unsupported=true.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "find": {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string",
+              },
+              "replace": {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string",
+              },
+            },
+            "required": [
+              "find",
+              "replace",
+            ],
+            "type": "object",
+          },
+          "maxItems": 16,
+          "minItems": 1,
+          "type": "array",
+        },
         "title": {
           "maxLength": 10000,
           "type": "string",
@@ -5414,6 +5440,50 @@ exports[`stable output contracts > classifies any public schema drift as potenti
         "scheduling_policy": {
           "const": "Known scheduled or sent states are rejected. Missing scheduling fields do not prove that a draft is unscheduled; check Substack before editing. A post_date alone is not treated as proof of publication.",
           "type": "string",
+        },
+        "text_edit_previews": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "find": {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string",
+              },
+              "left_context": {
+                "maxLength": 48,
+                "type": "string",
+              },
+              "path": {
+                "items": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer",
+                },
+                "maxItems": 100,
+                "type": "array",
+              },
+              "replace": {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string",
+              },
+              "right_context": {
+                "maxLength": 48,
+                "type": "string",
+              },
+            },
+            "required": [
+              "path",
+              "left_context",
+              "find",
+              "replace",
+              "right_context",
+            ],
+            "type": "object",
+          },
+          "maxItems": 16,
+          "type": "array",
         },
         "unsupported_nodes": {
           "items": {
@@ -6770,6 +6840,32 @@ exports[`stable output contracts > classifies any public schema drift as potenti
         "subtitle": {
           "maxLength": 10000,
           "type": "string",
+        },
+        "text_edits": {
+          "description": "Literal, unique replacements within individual paragraph or heading text runs. No Markdown, overlap, deletion, body or allow_unsupported=true.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "find": {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string",
+              },
+              "replace": {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string",
+              },
+            },
+            "required": [
+              "find",
+              "replace",
+            ],
+            "type": "object",
+          },
+          "maxItems": 16,
+          "minItems": 1,
+          "type": "array",
         },
         "title": {
           "maxLength": 10000,
@@ -11922,6 +12018,32 @@ exports[`stable output contracts > classifies any public schema drift as potenti
           "maxLength": 10000,
           "type": "string",
         },
+        "text_edits": {
+          "description": "Literal, unique replacements within individual paragraph or heading text runs. No Markdown, overlap, deletion, body or allow_unsupported=true.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "find": {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string",
+              },
+              "replace": {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string",
+              },
+            },
+            "required": [
+              "find",
+              "replace",
+            ],
+            "type": "object",
+          },
+          "maxItems": 16,
+          "minItems": 1,
+          "type": "array",
+        },
         "title": {
           "maxLength": 10000,
           "type": "string",
@@ -12260,6 +12382,50 @@ exports[`stable output contracts > classifies any public schema drift as potenti
         "scheduling_policy": {
           "const": "Known scheduled or sent states are rejected. Missing scheduling fields do not prove that a draft is unscheduled; check Substack before editing. A post_date alone is not treated as proof of publication.",
           "type": "string",
+        },
+        "text_edit_previews": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "find": {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string",
+              },
+              "left_context": {
+                "maxLength": 48,
+                "type": "string",
+              },
+              "path": {
+                "items": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer",
+                },
+                "maxItems": 100,
+                "type": "array",
+              },
+              "replace": {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string",
+              },
+              "right_context": {
+                "maxLength": 48,
+                "type": "string",
+              },
+            },
+            "required": [
+              "path",
+              "left_context",
+              "find",
+              "replace",
+              "right_context",
+            ],
+            "type": "object",
+          },
+          "maxItems": 16,
+          "type": "array",
         },
         "unsupported_nodes": {
           "items": {
@@ -13568,6 +13734,32 @@ exports[`stable output contracts > classifies any public schema drift as potenti
         "subtitle": {
           "maxLength": 10000,
           "type": "string",
+        },
+        "text_edits": {
+          "description": "Literal, unique replacements within individual paragraph or heading text runs. No Markdown, overlap, deletion, body or allow_unsupported=true.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "find": {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string",
+              },
+              "replace": {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string",
+              },
+            },
+            "required": [
+              "find",
+              "replace",
+            ],
+            "type": "object",
+          },
+          "maxItems": 16,
+          "minItems": 1,
+          "type": "array",
         },
         "title": {
           "maxLength": 10000,

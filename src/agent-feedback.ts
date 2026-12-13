@@ -63,6 +63,8 @@ export class FeedbackLog {
 }
 
 type Registrar = McpServer["registerTool"];
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 function withIntent(schema: unknown): unknown {
   if (schema === undefined) return { intent: intentField };
@@ -75,7 +77,7 @@ function withIntent(schema: unknown): unknown {
 
 /**
  * Wrap tool registration before any tool is registered. Every object-shaped input schema gains an
- * optional `intent`, which is stripped before the handler runs, so it never reaches a payload,
+ * optional `intent`, and `intent` is stripped from every tool's arguments before the handler runs, so it never reaches a payload,
  * receipt hash or Substack request. Each call appends tool, intent, outcome and duration to
  * calls.jsonl: never arguments or results. Then registers send_feedback.
  */
@@ -88,11 +90,14 @@ export function enableAgentFeedback(server: McpServer, log: FeedbackLog): void {
     return register(name, { ...config, inputSchema }, async (...args: any[]) => {
       let intent: string | undefined;
       let forward = args;
-      if (accepts) {
-        const [input, ...rest] = args;
-        const { intent: given, ...clean } = (input ?? {}) as { intent?: string };
+      if (accepts && !hadInput) {
+        intent = cleanIntent((args[0] as { intent?: unknown } | undefined)?.intent);
+        forward = args.slice(1);
+      } else if (isPlainObject(args[0]) && "intent" in args[0]) {
+        // `intent` is reserved while this is on: strip it whatever the schema, so a handler never sees it.
+        const { intent: given, ...clean } = args[0];
         intent = cleanIntent(given);
-        forward = hadInput ? [clean, ...rest] : rest;
+        forward = [clean, ...args.slice(1)];
       }
       const started = Date.now();
       let outcome = "error";

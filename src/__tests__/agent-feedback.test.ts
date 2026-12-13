@@ -77,6 +77,9 @@ describe("agent feedback when enabled", () => {
     const c = await connected(tempDir(), server => {
       server.registerTool("example_probe", { inputSchema: z.object({ value: z.number() }).strict() },
         async (args: unknown) => { seen.push(args); return { content: [{ type: "text" as const, text: "ok" }] }; });
+      // Not a ZodObject, and lets unknown keys through: the wrapper cannot extend it but still strips.
+      server.registerTool("example_union", { inputSchema: z.union([z.object({ value: z.number() }).passthrough(), z.object({ other: z.string() })]) },
+        async (args: unknown) => { seen.push(args); return { content: [{ type: "text" as const, text: "ok" }] }; });
       server.registerTool("example_bare", {}, async (extra: unknown) => {
         seen.push(typeof extra === "object" && extra !== null && "signal" in extra ? "extra" : extra);
         return { content: [{ type: "text" as const, text: "ok" }] };
@@ -84,8 +87,9 @@ describe("agent feedback when enabled", () => {
     });
     try {
       await c.client.callTool({ name: "example_probe", arguments: { value: 1, intent: "check" } });
+      await c.client.callTool({ name: "example_union", arguments: { value: 2, intent: "check" } });
       await c.client.callTool({ name: "example_bare", arguments: { intent: "check" } });
-      expect(seen).toEqual([{ value: 1 }, "extra"]);
+      expect(seen).toEqual([{ value: 1 }, { value: 2 }, "extra"]);
     } finally { await c.close(); }
   });
 

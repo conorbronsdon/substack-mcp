@@ -190,6 +190,20 @@ does not mean the session is unexpired. Bare `substack-mcp` still starts the
 MCP server; `substack-mcp serve` is an explicit alias. `--help` does not connect
 to Substack. Browser login is `substack-mcp login`; `substack-mcp-login` remains an alias.
 
+## Agent feedback log
+
+With `SUBSTACK_AGENT_FEEDBACK=1` set for the stdio server, agents can file
+reports with `send_feedback`, and each tool call is logged locally. Read both
+logs without connecting to Substack:
+
+```sh
+substack-mcp feedback list
+substack-mcp feedback list --calls --limit 200
+```
+
+Exit 0 means the log was read, 1 means the feedback directory or file could not
+be read or failed its ownership checks, and 2 means invalid arguments. See [agent-feedback.md](agent-feedback.md).
+
 ## Browser-login identity check
 
 `substack-mcp login <publication-origin> --verify-identity [--user-id id]`

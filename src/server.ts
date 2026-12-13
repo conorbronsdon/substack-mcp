@@ -346,7 +346,7 @@ export function createServer(publications: PublicationConfig[], options: ServerO
   }));
 
   registerTool("preflight_draft", {
-    description: "Read a draft and check title, audience, body structure, images and paywalls. Static review aid only: never modifies or publishes; does not guarantee rendering, link availability or publish readiness. Review the findings in Substack. Set substack_check=true to also read Substack's own prepublish errors and suggestions (one extra read), reported separately as substack_check.",
+    description: "Read a draft and check title, audience, structure, links, alternative text, placeholders, footnote pairs and paywalls. Static review aid only: never modifies or publishes; does not guarantee rendering, link availability or publish readiness. Review the findings in Substack. Set substack_check=true to also read Substack's own prepublish errors and suggestions (one extra read), reported separately as substack_check.",
     inputSchema: {
       draft_id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
       substack_check: z.boolean().default(false).describe("Also read Substack's own prepublish validator for this draft (read-only, one extra request). Undocumented endpoint: a failure returns substack_check.status \"unavailable\" and the static checks still return."),
@@ -801,7 +801,7 @@ export function createServer(publications: PublicationConfig[], options: ServerO
   );
 
   registerTool("plan_draft_update", {
-    description: "Read an unpublished draft and review proposed Markdown/metadata changes, bounded previews, conversion losses and preflight. Returns a receipt binding the observed state and exact payload for update_draft. No writes. Hashes check consistency, not human approval; stale detection is best-effort, not atomic.",
+    description: "Read an unpublished draft and review proposed Markdown, native text_edits or metadata changes, bounded previews, conversion losses and preflight. Returns a receipt binding the observed state and exact payload for update_draft. No writes. Hashes check consistency, not human approval; stale detection is best-effort, not atomic.",
     inputSchema: draftChangesInput.extend(publicationField()).strict(),
     outputSchema: draftPlanOutput,
     annotations: buildAnnotations("plan_draft_update"),
@@ -809,7 +809,7 @@ export function createServer(publications: PublicationConfig[], options: ServerO
     draftChangeResponse(() => planDraftUpdate(clientFor(publication), draftChangesInput.parse(input), publication ?? pubKeys[0])));
 
   registerTool("update_draft", {
-    description: "Apply the exact changes reviewed with plan_draft_update; requires its unsigned consistency receipt, not proof of human approval. Rechecks publication, unpublished state and fingerprint before one PUT, then reads back. Rejects known stale or changed payloads. A read/write race remains. Inspect unverified/conflict outcomes in Substack; never automatically retry. Accepts Markdown; does not publish or schedule.",
+    description: "Apply the exact changes reviewed with plan_draft_update; requires its unsigned consistency receipt, not proof of human approval. Rechecks publication, unpublished state and fingerprint before one PUT, then reads back. Rejects known stale or changed payloads. A read/write race remains. Inspect unverified/conflict outcomes in Substack; never automatically retry. Accepts Markdown or literal text_edits; does not publish or schedule.",
     inputSchema: draftApplyInput.extend(publicationField()).strict(),
     outputSchema: draftApplyOutput,
     annotations: buildAnnotations("update_draft"),

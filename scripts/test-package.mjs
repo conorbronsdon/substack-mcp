@@ -59,6 +59,16 @@ try {
   assert.match(execFileSync(process.execPath, [cli, '--help'], { env, encoding: 'utf8', timeout: 10_000 }), /Usage: substack-mcp/);
   assert.match(execFileSync(process.execPath, [cli, 'export', '--help'], { env, encoding: 'utf8', timeout: 10_000 }), /source\.json/);
   assert.throws(() => execFileSync(process.execPath, [cli, 'export', '-1'], { env, encoding: 'utf8', timeout: 10_000, stdio: 'pipe' }), error => error.status === 2);
+  const localPost = join(scratch, 'local post.md');
+  writeFileSync(localPost, 'Private opening.\n\n[TODO]');
+  const checkArgs = [cli, 'drafts', 'check', localPost];
+  const checkOpts = { env: { SUBSTACK_MCP_HOME: env.SUBSTACK_MCP_HOME }, encoding: 'utf8', timeout: 10_000, stdio: 'pipe' };
+  const review = JSON.parse(execFileSync(process.execPath, checkArgs, checkOpts));
+  assert.equal(review.findings[0].code, 'editorial_placeholder');
+  assert.equal(review.write_attempts, 0);
+  assert.ok(!JSON.stringify(review).includes('Private opening'));
+  assert.throws(() => execFileSync(process.execPath, [...checkArgs, '--strict'], checkOpts),
+    error => error.status === 1 && JSON.parse(error.stdout).ok === false);
   assert.match(execFileSync(process.execPath, [cli, 'drafts', '--help'], { env, encoding: 'utf8', timeout: 10_000 }), /drafts apply/);
   assert.throws(() => execFileSync(process.execPath, [cli, 'drafts', 'apply'], { env, encoding: 'utf8', timeout: 10_000, stdio: 'pipe' }), error => error.status === 2);
   assert.match(execFileSync(process.execPath, [cli, 'login', '--help'], { env, encoding: 'utf8', timeout: 10_000 }), /--profile/);

@@ -366,7 +366,7 @@ See [setup, examples and storage](docs/publication-memory.md).
 On local stdio, `SUBSTACK_AGENT_FEEDBACK=1` adds a `send_feedback` tool and an
 optional `intent` field on every tool, so agents can report errors, missing
 capabilities or confusing output. Reports and a call log (tool, intent,
-outcome, never arguments) stay in a private local folder; read them with
+outcome, never other arguments) stay in a private local folder; read them with
 `substack-mcp feedback list`. Off by default; nothing is sent anywhere. See
 [agent feedback](docs/agent-feedback.md).
 

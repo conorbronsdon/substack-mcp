@@ -7,6 +7,8 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { z } from "zod";
 import { SubstackClient } from "../api/client.js";
 import { createServer } from "../server.js";
+import { appendFileSync } from "node:fs";
+import { registerMemory } from "../memory-tools.js";
 import { CALLS_FILE, enableAgentFeedback, FEEDBACK_FILE, FeedbackLog, runFeedback } from "../agent-feedback.js";
 
 const dirs: string[] = [];
@@ -108,6 +110,44 @@ describe("agent feedback when enabled", () => {
       expect(JSON.parse(out[0])).toMatchObject({ category: "confusing_output" });
       expect(await runFeedback(["list", "--limit", "0"], { out: () => {}, error: () => {} }, dir)).toBe(2);
     } finally { await c.close(); }
+  });
+
+  it("never fails a call because of its intent, and truncates what it logs", async () => {
+    const dir = tempDir();
+    const fetcher = vi.fn(); vi.stubGlobal("fetch", fetcher);
+    const c = await connected(dir);
+    try {
+      for (const intent of ["", "   ", "y".repeat(5000)]) {
+        const result = await c.client.callTool({ name: "create_post_comment", arguments: {
+          post_id: 42, body: "example comment", account_user_id: 7, intent } });
+        expect(result.isError, JSON.stringify(intent).slice(0, 20)).not.toBe(true);
+      }
+      const calls = lines(join(dir, CALLS_FILE));
+      expect(calls.slice(0, 2).every(call => !("intent" in call))).toBe(true);
+      expect(calls[2].intent).toHaveLength(200);
+    } finally { await c.close(); }
+  });
+
+  it("adds intent to optional tools registered after createServer", async () => {
+    const memoryDir = mkdtempSync(join(tmpdir(), "example-memory-")); dirs.push(memoryDir);
+    const c = await connected(tempDir(), server => registerMemory(server,
+      [{ key: "a", label: "A", client: new SubstackClient("https://example-a.substack.com", "example-publication-a", "7"), userId: "7" }],
+      { archive: true, history: true }, join(memoryDir, "memory")));
+    try {
+      const { tools } = await c.client.listTools();
+      const optional = tools.filter(t => ["sync_publication", "search_local_archive", "get_post_history", "compare_publication_history"].includes(t.name));
+      expect(optional).toHaveLength(4);
+      for (const tool of optional) expect(tool.inputSchema.properties, tool.name).toHaveProperty("intent");
+    } finally { await c.close(); }
+  });
+
+  it("skips a corrupt line instead of hiding every record", async () => {
+    const dir = tempDir();
+    const log = new FeedbackLog(dir);
+    log.append(FEEDBACK_FILE, { message: "first" });
+    appendFileSync(join(dir, FEEDBACK_FILE), "{\"truncated\n");
+    log.append(FEEDBACK_FILE, { message: "second" });
+    expect(log.read(FEEDBACK_FILE, 10).map((r: any) => r.message)).toEqual(["first", "second"]);
   });
 
   it("rejects empty or oversized reports before writing", async () => {

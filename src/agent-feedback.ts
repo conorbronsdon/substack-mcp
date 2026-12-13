@@ -11,8 +11,10 @@ const MAX_FILE_BYTES = 5 * 1024 * 1024;
 export const FEEDBACK_FILE = "feedback.jsonl";
 export const CALLS_FILE = "calls.jsonl";
 
-export const intentField = z.string().trim().min(1).max(200).optional()
-  .describe("Optional. A short phrase naming the high-level goal of this call, not the user's words, names or content. Stored only in this server's local log; it never changes what the tool does.");
+// Deliberately lenient: an empty or long intent must never fail the call it rides on.
+export const intentField = z.string().optional()
+  .describe("Optional. A short phrase (up to 200 characters) naming the high-level goal of this call, not the user's words, names or content. Stored only in this server's local log; it never changes what the tool does.");
+const cleanIntent = (value: unknown) => typeof value === "string" && value.trim() ? value.trim().slice(0, 200) : undefined;
 
 export const feedbackInput = {
   message: z.string().trim().min(1).max(2000)
@@ -53,7 +55,10 @@ export class FeedbackLog {
   read(name: string, limit: number): object[] {
     const path = this.file(name, false);
     if (!path) return [];
-    return readFileSync(path, "utf8").split("\n").filter(Boolean).slice(-limit).map(line => JSON.parse(line));
+    // Skip a truncated or interleaved line instead of hiding every good record.
+    return readFileSync(path, "utf8").split("\n").filter(Boolean).slice(-limit).flatMap(line => {
+      try { return [JSON.parse(line)]; } catch { return []; }
+    });
   }
 }
 
@@ -61,7 +66,9 @@ type Registrar = McpServer["registerTool"];
 
 function withIntent(schema: unknown): unknown {
   if (schema === undefined) return { intent: intentField };
-  if (schema instanceof z.ZodObject) return schema.extend({ intent: intentField });
+  if (schema instanceof z.ZodObject) {
+    try { return schema.extend({ intent: intentField }); } catch { return schema; } // Never block startup.
+  }
   if (schema instanceof z.ZodType) return schema; // Not an object schema: leave it unchanged.
   return { ...(schema as Record<string, z.ZodTypeAny>), intent: intentField };
 }
@@ -84,7 +91,7 @@ export function enableAgentFeedback(server: McpServer, log: FeedbackLog): void {
       if (accepts) {
         const [input, ...rest] = args;
         const { intent: given, ...clean } = (input ?? {}) as { intent?: string };
-        intent = given;
+        intent = cleanIntent(given);
         forward = hadInput ? [clean, ...rest] : rest;
       }
       const started = Date.now();

@@ -21,12 +21,12 @@ When enabled:
   draft text, and says not to retry a failed report. The tool returns only
   `recorded: true` or an error.
 - **Every tool gains an optional `intent`.** It's a phrase of at most 200
-  characters naming the goal of the call. The server removes it before the
+  characters naming the goal of the call. An empty value is ignored and a longer one is truncated, so it can never fail the call. The server removes it before the
   tool runs, so it never changes behaviour, a draft payload or a
   `plan_draft_update` receipt.
 - **Each call appends one line to a call log:** tool name, intent if given,
-  outcome (`ok`, `tool_error` or `error`) and duration. Arguments and results
-  are never logged.
+  outcome (`ok`, `tool_error` or `error`) and duration. Other arguments and
+  results are never logged.
 
 The default catalog (39 tools) and its schemas are unchanged when the setting
 is off.
@@ -42,13 +42,13 @@ substack-mcp feedback list --limit 200
 Both files live in `~/.substack-mcp/feedback/` (or
 `$SUBSTACK_MCP_HOME/feedback/`): `feedback.jsonl` and `calls.jsonl`. On macOS
 and Linux the directory is created 0700 and the files 0600; on Windows they
-inherit the folder's access rules. Each file stops growing at 5 MiB; once full,
+inherit the folder's access rules. Each file stops growing at about 5 MiB (a concurrent append can overshoot by a line); once full,
 `send_feedback` returns an error and the call log stops. Delete the folder to
 reset.
 
 Reports are written by a model and can be wrong. Reproduce a problem before
-acting on it. A report can still contain user content despite the
-instructions, so review the file before sharing it.
+acting on it. A report or an intent can still contain user content despite
+the instructions, so review both files before sharing them.
 
 ## Why opt-in and local
 

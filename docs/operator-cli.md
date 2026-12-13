@@ -45,6 +45,7 @@ substack-mcp images upload ./chart.png
 substack-mcp drafts create post.md --title "Post title"
 substack-mcp posts search "Post title" --status drafts --limit 10
 substack-mcp drafts preflight 42
+substack-mcp drafts check post.md --strict
 substack-mcp drafts export 42 --format json
 substack-mcp analytics post 42
 substack-mcp analytics rank --metric subscribes --limit 10
@@ -84,7 +85,11 @@ failure reports `write_unverified` with a category, because the draft may
 exist: check `drafts list` or `posts search <title> --status drafts` before an
 explicit retry. `posts search` returns one bounded page with the continuation
 fields of `search_posts`, and `drafts preflight` runs the static checks of
-`preflight_draft`; neither approves publication.
+`preflight_draft`; neither approves publication. `drafts check <post.md>` runs
+the same static checks on a local Markdown file with no login, publication or
+network call. It exits 1 when the Markdown converts but has unsupported nodes
+or failing checks (errors, or any finding with `--strict`), and 2 for bad
+arguments, an unreadable or blank file, or Markdown that cannot be converted.
 
 `images upload <image-file>` reads one local image (`.png`, `.jpg`, `.jpeg`,
 `.gif`, `.webp`, `.svg`, `.bmp`, `.avif`, `.tif` or `.tiff`, at most 25 MB) and

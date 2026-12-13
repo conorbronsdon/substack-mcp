@@ -163,7 +163,10 @@ async function main() {
     const server = createServer(publications, { community, fetchRemoteImage: url => fetchRemoteImage(url) });
     const transport = new StdioServerTransport();
     if (process.env.SUBSTACK_ARCHIVE === "1" || process.env.SUBSTACK_HISTORY === "1") {
-      const { memoryFeatures } = await import("./publication-memory.js");
+      // node:sqlite ships unflagged from Node 22.13; engines still admits 22.0 for the default catalog.
+      const { memoryFeatures } = await import("./publication-memory.js").catch(() => {
+        throw new Error("SUBSTACK_ARCHIVE and SUBSTACK_HISTORY need Node 22.13+ or 24 (node:sqlite). Unset them or upgrade Node.");
+      });
       const { registerMemory } = await import("./memory-tools.js");
       registerMemory(server, publications.map((pub, i) => ({ ...pub, userId: pubCreds[i].userId })), memoryFeatures(process.env));
     }

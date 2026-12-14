@@ -735,6 +735,9 @@ Built and maintained by [Conor Bronsdon](https://github.com/conorbronsdon) for t
 - [apple-podcasts-mcp](https://github.com/conorbronsdon/apple-podcasts-mcp): pull plays, followers, and per-episode listening from Apple Podcasts Connect
 - [gsc-mcp](https://github.com/conorbronsdon/gsc-mcp): query search performance, keywords, and sitemaps in Google Search Console
 - [podcast-benchmark](https://github.com/conorbronsdon/podcast-benchmark): benchmark a show against its peers using only public data
+- [clearprose-mcp](https://github.com/crazyleg/clearprose-mcp): optional fact-locked editorial polish (`rewrite_prose`, `detect_ai_text`) for LLM drafts before saving to Substack (no signup, 100 free starter credits)
+
+**Optional editorial polish before drafting:** Run `rewrite_prose` (or `detect_ai_text`) via [`clearprose-mcp`](https://github.com/crazyleg/clearprose-mcp) (`https://clearprose.ai/mcp`) to clean stiff phrasing while locking numbers, dates, names, and quotes before passing Markdown to `create_draft` (human-in-the-loop review stays in Substack).
 
 ---
 

@@ -18,6 +18,8 @@ const post = z.object({ id, title: short.nullish(), canonical_url: urlInput.null
 const item = z.object({ entity_key: short, type: short, context: z.object({ type: short, timestamp: short }),
   comment: comment.nullish(), post: post.nullish(), publication: z.object({ name: short.nullish() }).nullish(),
   parentComments: z.array(comment).max(500).optional() });
+/** Shared with the authenticated reader feed; one schema and projection for feed rows. */
+export const feedItem = item;
 const profile = z.object({ id, name: short.nullish(), handle, bio: short.nullish(), photo_url: urlInput.nullish(),
   publicationUsers: z.array(z.object({ role: short.nullish(), is_primary: z.boolean().nullish(), publication: z.object({
     id, name: short.nullish(), subdomain: short.nullish(), custom_domain: short.nullish(),
@@ -44,7 +46,7 @@ const projectedComment = z.object({ id, body_text: z.string().max(4000).nullable
   date: short.nullable(), deleted: z.boolean().nullable(), status: short.nullable(),
   children_count: count.nullable(), reaction_count: count.nullable(), restacks: count.nullable() });
 const projectedPost = z.object({ id, title: short.nullable(), canonical_url: urlInput.nullable(), publication_name: short.nullable() });
-const projectedRow = z.object({ kind: z.enum(["note", "post", "restack", "other"]), entity_key: short,
+export const projectedRow = z.object({ kind: z.enum(["note", "post", "restack", "other"]), entity_key: short,
   date: short.nullable(), note: z.object({ id, body_text: z.string().max(4000).nullable(), body_truncated: z.boolean(),
     author_user_id: id.nullable(), author_handle: handle.nullable(), ancestor_path: z.string().max(4096).nullable(), is_reply: z.boolean().nullable(), children_count: count.nullable(),
     reaction_count: count.nullable(), restacks: count.nullable(), url: urlInput.nullable() }).optional(), post: projectedPost.optional() });
@@ -73,16 +75,34 @@ function parse<T extends z.ZodTypeAny>(schema: T, raw: unknown): z.output<T> {
   if (!result.success) invalid();
   return result.data;
 }
-function textBody(value: string | null | undefined) {
+export function textBody(value: string | null | undefined) {
   return { body_text: value == null ? null : value.slice(0, 4000), body_truncated: value != null && value.length > 4000 };
+}
+/** Cut at a UTF-8 byte limit without splitting a multi-byte character. */
+export function utf8Prefix(value: string, limit: number): { text: string; truncated: boolean } {
+  const bytes = Buffer.from(value, "utf8");
+  if (bytes.length <= limit) return { text: value, truncated: false };
+  let end = limit;
+  while (end > 0 && (bytes[end] & 0xc0) === 0x80) end--;
+  return { text: bytes.subarray(0, end).toString("utf8"), truncated: true };
 }
 function htmlBody(value: string | null) {
   if (value === null) return { body_html: null, body_truncated: false };
-  const bytes = Buffer.from(value, "utf8");
-  if (bytes.length <= 500_000) return { body_html: value, body_truncated: false };
-  let end = 500_000;
-  while (end > 0 && (bytes[end] & 0xc0) === 0x80) end--;
-  return { body_html: bytes.subarray(0, end).toString("utf8"), body_truncated: true };
+  const cut = utf8Prefix(value, 500_000);
+  return { body_html: cut.text, body_truncated: cut.truncated };
+}
+/** Project one feed row: Note text capped at 4000 characters, posts as title and link only. */
+export function projectFeedRow(row: z.output<typeof item>) {
+  const kind = /restack/i.test(`${row.type} ${row.context?.type ?? ""}`) ? "restack" as const : row.comment ? "note" as const : row.post ? "post" as const : "other" as const;
+  const note = row.comment ? { id: row.comment.id, ...textBody(row.comment.body), ancestor_path: row.comment.ancestor_path ?? null,
+    author_user_id: row.comment.user_id ?? null, author_handle: row.comment.user?.handle ?? row.comment.user_handle ?? null,
+    is_reply: row.comment.ancestor_path == null ? null : row.comment.ancestor_path !== "",
+    children_count: row.comment.children_count ?? null, reaction_count: row.comment.reaction_count ?? null,
+    restacks: row.comment.restacks ?? null, url: null } : undefined;
+  const projectedPost = row.post ? { id: row.post.id, title: row.post.title ?? null,
+    canonical_url: row.post.canonical_url ?? null, publication_name: row.publication?.name ?? null } : undefined;
+  return { kind, entity_key: row.entity_key, date: row.context?.timestamp ?? row.comment?.date ?? null,
+    ...(note ? { note } : {}), ...(projectedPost ? { post: projectedPost } : {}) };
 }
 function projected(c: z.output<typeof comment>, parent: number | null = null) {
   return { id: c.id, ...textBody(c.body), ancestor_path: c.ancestor_path ?? null,
@@ -155,18 +175,7 @@ export class PublicReader {
     const user_id = input.user_id ?? (await this.getProfile({ handle: input.handle! })).id;
     const params = input.cursor ? `?cursor=${encodeURIComponent(input.cursor)}` : "";
     const data = parse(feed, await this.read(`https://substack.com/api/v1/reader/feed/profile/${user_id}${params}`));
-    const items = data.items.map(row => {
-      const kind = /restack/i.test(`${row.type} ${row.context?.type ?? ""}`) ? "restack" : row.comment ? "note" : row.post ? "post" : "other";
-      const note = row.comment ? { id: row.comment.id, ...textBody(row.comment.body), ancestor_path: row.comment.ancestor_path ?? null,
-        author_user_id: row.comment.user_id ?? null, author_handle: row.comment.user?.handle ?? row.comment.user_handle ?? null,
-        is_reply: row.comment.ancestor_path == null ? null : row.comment.ancestor_path !== "",
-        children_count: row.comment.children_count ?? null, reaction_count: row.comment.reaction_count ?? null,
-        restacks: row.comment.restacks ?? null, url: null } : undefined;
-      const projectedPost = row.post ? { id: row.post.id, title: row.post.title ?? null,
-        canonical_url: row.post.canonical_url ?? null, publication_name: row.publication?.name ?? null } : undefined;
-      return { kind, entity_key: row.entity_key, date: row.context?.timestamp ?? row.comment?.date ?? null,
-        ...(note ? { note } : {}), ...(projectedPost ? { post: projectedPost } : {}) };
-    });
+    const items = data.items.map(projectFeedRow);
     const next_cursor = data.nextCursor || null;
     return feedOutput.parse({ user_id, items, returned: items.length, next_cursor,
       has_more: data.nextCursor === undefined ? null : next_cursor !== null });

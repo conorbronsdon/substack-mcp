@@ -64,6 +64,13 @@ it("requires an exact publication and never falls back to another profile", asyn
   const keys = ["a", "b"];
   expect(() => voiceProfiles(keys, { SUBSTACK_VOICE_PROFILE: file })).toThrow();
   expect(() => voiceProfiles(keys, { SUBSTACK_VOICE_PROFILES: JSON.stringify({ c: file }) })).toThrow();
+  const unknown = "example-unknown-key";
+  let message = "";
+  try { voiceProfiles(keys, { SUBSTACK_VOICE_PROFILES: JSON.stringify({ a: file, [unknown]: file }) }); } catch (error) { message = (error as Error).message; }
+  expect(message).toMatch(/matches no configured publication/);
+  expect(message).not.toMatch(/Check the path/);
+  expect(message).not.toContain(unknown);
+  expect(message).not.toContain(file);
   const { client, reads } = await connect({
     SUBSTACK_VOICE_PROFILES: JSON.stringify({ a: file }), SUBSTACK_MANAGING_EDITOR: "1",
   }, keys);

@@ -89,7 +89,10 @@ substack-mcp voice config --map weekly=./voice.newsletter.md --map studio=./voic
 
 The command resolves paths relative to the working directory. It cannot
 verify account names offline. Check the keys against the publications
-resource before merging the fragment into the server environment.
+resource before merging the fragment into the server environment. A key
+that matches no configured publication stops the server at startup with a
+message saying so. The message omits the key and path; compare your keys
+with `substack-mcp doctor --json`.
 
 Unmapped publications have no voice. Each prompt needs a publication key
 when several publications are configured. All configured resources are

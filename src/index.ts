@@ -152,8 +152,18 @@ async function main() {
 
   extraPublicReadOrigins();
 
+  // Reader research is a separate, opt-in surface over the reader credential only.
   const transportMode = process.env.MCP_TRANSPORT ?? "stdio";
+  const readerResearch = process.env.SUBSTACK_READER_RESEARCH === "1";
+  if (readerResearch && transportMode !== "http" && !community.reader) {
+    throw new Error("SUBSTACK_READER_RESEARCH=1 requires SUBSTACK_READER_SESSION_TOKEN and SUBSTACK_READER_USER_ID. No publication-session fallback is allowed.");
+  }
+
   if (transportMode === "http") {
+    if (readerResearch) console.error("Warning: SUBSTACK_READER_RESEARCH is local stdio only; reader research tools are not registered on the HTTP transport.");
+    if (process.env.SUBSTACK_SUBSCRIBER_EXPORT_TOOL !== undefined) {
+      console.error("Warning: SUBSTACK_SUBSCRIBER_EXPORT_TOOL is ignored on the HTTP transport; export_subscribers is available on local stdio only.");
+    }
     const port = Number(process.env.MCP_HTTP_PORT) || 8080;
     const host = process.env.MCP_HTTP_HOST ?? "0.0.0.0";
     // Stateless: each request gets its own McpServer, so there's no single
@@ -173,6 +183,13 @@ async function main() {
       const { registerEditorial } = await import("./editorial.js");
       registerEditorial(server, publications, process.env);
     }
+    if (process.env.SUBSTACK_SUBSCRIBER_EXPORT_TOOL === "1") {
+      // Also requires SUBSTACK_EXPERIMENTAL_SUBSCRIBER_EXPORT=1; registerSubscriberExport checks both.
+      const { registerSubscriberExport } = await import("./subscriber-export-tool.js");
+      if (!registerSubscriberExport(server, publications, { transport: "stdio", env: process.env })) {
+        console.error("Warning: SUBSTACK_SUBSCRIBER_EXPORT_TOOL=1 needs SUBSTACK_EXPERIMENTAL_SUBSCRIBER_EXPORT=1 and an existing private SUBSTACK_SUBSCRIBER_EXPORT_DIR; export_subscribers was not added.");
+      }
+    }
     const transport = new StdioServerTransport();
     if (process.env.SUBSTACK_ARCHIVE === "1" || process.env.SUBSTACK_HISTORY === "1") {
       // node:sqlite ships unflagged from Node 22.13; engines still admits 22.0 for the default catalog.
@@ -181,6 +198,10 @@ async function main() {
       });
       const { registerMemory } = await import("./memory-tools.js");
       registerMemory(server, publications.map((pub, i) => ({ ...pub, userId: pubCreds[i].userId })), memoryFeatures(process.env));
+    }
+    if (readerResearch && community.reader) {
+      const { registerReaderResearch } = await import("./reader-tools.js");
+      registerReaderResearch(server, { reader: community.reader, userAgent, timeoutMs });
     }
     // Registered before connect so a signal arriving during startup is still
     // handled; McpServer.close() is safe on a server that never connected.
@@ -277,7 +298,8 @@ async function run() {
     return runDoctor(args.slice(1));
   }
   if (args.length === 1 && ["--help", "-h"].includes(args[0])) {
-    console.log("Usage: substack-mcp [serve | login [options] | profiles list/migrate [options] | status [--json] | compatibility report [options] | doctor [--json] [--check-auth] | export <draft-id> [options] | notes preview <note.md> [--url <https-url>] [--html] | feedback list [--calls] [--limit <n>] | drafts list/get/create/preflight/export/plan/apply [options] | images upload <image-file> | --url <https-url> | posts search <query> | analytics post <id> | analytics rank [options] | subscribers count/get]\nWith no command, starts the MCP server. doctor checks configuration without network access; --check-auth adds a bounded read per publication. export saves Markdown and original JSON without changing Substack; run export --help. For reviewed updates, run drafts --help. Read commands: drafts list/get/preflight, posts search, analytics post/rank, subscribers count/get. drafts create writes one private, unpublished draft from a Markdown file. images upload sends one image to Substack's CDN and prints a publicly fetchable (unlisted) URL to use in drafts. Add --publication when needed. status is offline. compatibility report prints a shareable allowlisted diagnostic report; run compatibility --help. Login: substack-mcp login (substack-mcp-login remains an alias). Named sessions: profiles --help.");
+    const { topLevelHelp } = await import("./cli-help.js");
+    console.log(topLevelHelp);
     return;
   }
   if (args.length && !(args.length === 1 && args[0] === "serve")) {

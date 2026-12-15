@@ -154,6 +154,9 @@ async function main() {
 
   const transportMode = process.env.MCP_TRANSPORT ?? "stdio";
   if (transportMode === "http") {
+    if (process.env.SUBSTACK_SUBSCRIBER_EXPORT_TOOL !== undefined) {
+      console.error("Warning: SUBSTACK_SUBSCRIBER_EXPORT_TOOL is ignored on the HTTP transport; export_subscribers is available on local stdio only.");
+    }
     const port = Number(process.env.MCP_HTTP_PORT) || 8080;
     const host = process.env.MCP_HTTP_HOST ?? "0.0.0.0";
     // Stateless: each request gets its own McpServer, so there's no single
@@ -172,6 +175,13 @@ async function main() {
         process.env.SUBSTACK_MANAGING_EDITOR === "1") {
       const { registerEditorial } = await import("./editorial.js");
       registerEditorial(server, publications, process.env);
+    }
+    if (process.env.SUBSTACK_SUBSCRIBER_EXPORT_TOOL === "1") {
+      // Also requires SUBSTACK_EXPERIMENTAL_SUBSCRIBER_EXPORT=1; registerSubscriberExport checks both.
+      const { registerSubscriberExport } = await import("./subscriber-export-tool.js");
+      if (!registerSubscriberExport(server, publications, { transport: "stdio", env: process.env })) {
+        console.error("Warning: SUBSTACK_SUBSCRIBER_EXPORT_TOOL=1 needs SUBSTACK_EXPERIMENTAL_SUBSCRIBER_EXPORT=1 and an existing private SUBSTACK_SUBSCRIBER_EXPORT_DIR; export_subscribers was not added.");
+      }
     }
     const transport = new StdioServerTransport();
     if (process.env.SUBSTACK_ARCHIVE === "1" || process.env.SUBSTACK_HISTORY === "1") {

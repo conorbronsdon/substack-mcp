@@ -445,6 +445,9 @@ the same fields and returned receipt. Published or known stale drafts are
 rejected. The read/write race remains; check readback outcomes and review in
 Substack. The CLI shares this flow through `drafts plan` and `drafts apply`.
 Use `text_edits` for literal corrections that keep native blocks and formatting.
+The same flow changes the slug, SEO and social title/description, a
+Substack-hosted cover image (upload it with `upload_image` first), comment
+permissions and default comment sort, sending only the fields you request.
 See [draft changes and migration](docs/draft-changes.md) for examples and limits.
 
 ### Public community writes (experimental)

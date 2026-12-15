@@ -23,8 +23,8 @@ afterEach(async () => {
     await rm(dir, { recursive: true, force: true });
   }
 });
-function fixture() {
-  let state = { id: 42, publication_id: 7, is_published: false, draft_title: "Before", draft_subtitle: null, draft_body: JSON.stringify(convertMarkdown("Body").document), audience: "everyone", draft_updated_at: "2026-09-07T00:00:00Z" };
+function fixture(extra: Record<string, unknown> = {}) {
+  let state = { id: 42, publication_id: 7, is_published: false, draft_title: "Before", draft_subtitle: null, draft_body: JSON.stringify(convertMarkdown("Body").document), audience: "everyone", draft_updated_at: "2026-09-07T00:00:00Z", ...extra };
   const requests: { url: string; method: string; body?: Record<string, unknown> }[] = [];
   let mode: "normal" | "conflict" | "readback_failure" = "normal", written = false;
   vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
@@ -104,6 +104,29 @@ describe("MCP draft plan/apply", () => {
       expect(f.requests.filter(r => r.method === "PUT")).toHaveLength(0);
       expect(f.title()).toBe("Editor changed it");
     }, f.publications());
+  });
+  it("plans and applies draft settings with tool-facing names mapped to upstream keys", async () => {
+    const f = fixture({ slug: "before", search_engine_title: null, search_engine_description: null, social_title: null, description: null,
+      cover_image: null, write_comment_permissions: "everyone", default_comment_sort: "best_first" });
+    const cover = "https://substackcdn.com/image/fetch/example_1200x630.png";
+    const input = { draft_id: 42, slug: "after", seo_title: "SEO", seo_description: "SEO description", social_title: "Social",
+      social_description: "Social description", cover_image: cover, comment_permissions: "none", comment_sort: "most_recent_first" };
+    await withMcp(async mcp => {
+      const schema = (await mcp.listTools()).tools.find(t => t.name === "plan_draft_update")?.inputSchema.properties ?? {};
+      for (const key of ["slug", "seo_title", "seo_description", "social_title", "social_description", "cover_image", "comment_permissions", "comment_sort"]) expect(schema).toHaveProperty(key);
+      const refused = await mcp.callTool({ name: "plan_draft_update", arguments: { draft_id: 42, cover_image: "https://example.com/cover.png" } });
+      expect(refused.isError).toBe(true); expect(resultBody(refused)).toMatchObject({ code: "unhosted_cover_image", write_attempts: 0 });
+      expect(f.requests).toEqual([]);
+      const plan = resultBody(await mcp.callTool({ name: "plan_draft_update", arguments: input }));
+      expect(plan.changed_fields).toHaveLength(8);
+      const result = await mcp.callTool({ name: "update_draft", arguments: { ...input, receipt: plan.receipt } });
+      expect(resultBody(result)).toMatchObject({ status: "verified", write_attempts: 1, mismatched_fields: [] });
+    }, f.publications());
+    const writes = f.requests.filter(r => r.method === "PUT");
+    expect(writes).toHaveLength(1);
+    expect(writes[0].body).toEqual({ slug: "after", search_engine_title: "SEO", search_engine_description: "SEO description", social_title: "Social",
+      description: "Social description", cover_image: cover, write_comment_permissions: "none", default_comment_sort: "most_recent_first" });
+    expect(f.requests.some(r => !r.url.startsWith(credentials.publicationUrl))).toBe(false);
   });
   it("requires explicit multi-publication selection before any API calls", async () => {
     const f = fixture(), pubs = [...f.publications(), { key: "other", label: "Other", client: new SubstackClient("https://other.substack.com", "example-session-token", "1") }];

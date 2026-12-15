@@ -403,12 +403,11 @@ describe("draft settings", () => {
 
   it.each([
     "https://substackcdn.com/public/images/example_800x600.png",
-    "https://bucketeer-example.substackcdn.com/public/images/example.png",
     cover,
   ])("accepts the Substack-hosted image %s", url => expect(isHostedImageUrl(url)).toBe(true));
 
   it.each([
-    cover + "?", cover + "#", "https://substackcdn.com/image/../public/images/cover.png",
+    "https://bucketeer-example.substackcdn.com/public/images/example.png", cover + "?", cover + "#", "https://substackcdn.com/image/../public/images/cover.png",
     "https://substackcdn.com/image/fetch/example.png", "http://substackcdn.com/a.png", "https://example.com/a.png", "https://substackcdn.com.example.org/a.png",
     "https://example.org/substackcdn.com/a.png", "https://user:pass@substackcdn.com/a.png", "https://substackcdn.com:8443/a.png",
     " https://substackcdn.com/a.png", "https://substackcdn.com/a b.png", "data:image/png;base64,AAAA", "C:/images/cover.png", "not a url", "",
@@ -473,8 +472,15 @@ describe("draft settings", () => {
     const plan = await planDraftUpdate(f.client, change, "example");
     f.client.writeDraft.mockImplementationOnce(async (_id, payload) => { f.setState({ ...f.state, ...payload, ...normalization }); return f.state; });
     const result = await applyDraftUpdate(f.client, { ...change, receipt: plan.receipt }, "example");
-    expect(result).toMatchObject({ status: "conflict", code: "readback_mismatch", mismatched_fields: mismatched, write_attempts: 1 });
+    const missing = "description" in normalization;
+    expect(result).toMatchObject({ status: missing ? "unverified" : "conflict", code: missing ? "readback_unverifiable" : "readback_mismatch", mismatched_fields: mismatched, write_attempts: 1 });
     expect(f.client.writeDraft).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores unknown optional settings only for unrelated edits", async () => {
+    const f = fixture({ ...settings, default_comment_sort: 42 });
+    await expect(planDraftUpdate(f.client, { draft_id: change.draft_id, title: "New title" }, "example")).resolves.toHaveProperty("receipt");
+    await expect(planDraftUpdate(f.client, change, "example")).rejects.toMatchObject({ code: "setting_not_returned" });
   });
 
   it("sends no PUT when every setting already matches", async () => {

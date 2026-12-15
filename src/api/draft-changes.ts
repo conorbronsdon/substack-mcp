@@ -38,7 +38,7 @@ export function isHostedImageUrl(value: string): boolean {
   const host = url.hostname;
   return url.href === value && !/[?#]/.test(value) && url.protocol === "https:" && !url.username && !url.password && !url.port && !url.search && !url.hash &&
     /^\/public\/images\/[A-Za-z0-9_.-]+\.(png|jpe?g|gif|webp|avif)$/i.test(url.pathname) &&
-    (host === "substackcdn.com" || host.endsWith(".substackcdn.com") || host === "substack-post-media.s3.amazonaws.com");
+    (host === "substackcdn.com" || host === "substack-post-media.s3.amazonaws.com");
 }
 
 export const draftChangesInput = z.object({
@@ -152,10 +152,11 @@ const snapshotSchema = z.object({
   draft_body: z.string().max(MAX_BODY_CHARS).nullable(), audience: z.string().max(100),
   section_id: id.nullable().optional(), cover_image: z.string().max(10_000).nullable().optional(),
   type: z.string().max(100).nullable().optional(),
-  slug: z.string().max(1_000).nullable().optional(),
-  search_engine_title: metadataText.nullable().optional(), search_engine_description: metadataText.nullable().optional(),
-  social_title: metadataText.nullable().optional(), description: metadataText.nullable().optional(),
-  write_comment_permissions: z.string().max(100).nullable().optional(), default_comment_sort: z.string().max(100).nullable().optional(),
+  // Unknown optional settings are unavailable for edits, but do not block unrelated fields.
+  slug: z.string().max(1_000).nullable().optional().catch(undefined),
+  search_engine_title: metadataText.nullable().optional().catch(undefined), search_engine_description: metadataText.nullable().optional().catch(undefined),
+  social_title: metadataText.nullable().optional().catch(undefined), description: metadataText.nullable().optional().catch(undefined),
+  write_comment_permissions: z.string().max(100).nullable().optional().catch(undefined), default_comment_sort: z.string().max(100).nullable().optional().catch(undefined),
   draft_bylines: z.array(z.object({ id, is_guest: z.boolean() })).max(100).optional(),
   draft_updated_at: timestamp, draft_created_at: timestamp,
   post_date: timestamp, trigger_at: timestamp, scheduled_at: timestamp, email_sent_at: timestamp, published_at: timestamp,
@@ -337,6 +338,8 @@ export async function applyDraftUpdate(client: DraftChangeClient, input: DraftAp
   catch { return finish("unverified", "readback_unverifiable", "The write was attempted once, but the readback identity or fields could not be verified. Inspect Substack before any further write; no retry was attempted."); }
   try { requireEditable(after); }
   catch { return finish("conflict", "readback_state_changed", "Readback shows published, scheduled or sent-state indicators. Inspect Substack; no corrective write or retry was attempted."); }
+  const absent = normalized.fields.filter(key => after[editable[key]] === undefined);
+  if (absent.length) return finish("unverified", "readback_unverifiable", "Requested fields were missing or malformed on readback. Inspect Substack before any further write.", absent);
   const mismatched = normalized.fields.filter(key => observed(after, key) !== proposed(normalized, key));
   if (mismatched.length) return finish("conflict", "readback_mismatch", "Readback differs from the proposed fields; the cause is not established. Inspect Substack; no corrective write or retry was attempted.", mismatched);
   return finish("verified", "readback_matches", requestStatus === "accepted"

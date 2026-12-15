@@ -32,6 +32,16 @@ For example, rank by views and compare downloads_day30 within those same
 20 posts. This does not establish a global download ranking. Never treat
 absent metrics as zero.
 
+The 25 additional row metrics are shares, subscribers_finished_post, clicks,
+engagement_rate, signups_within_1_day, opens, unique_engagements, queued,
+dropped, complaints, founding_subscribes, annual_subscribes, monthly_subscribes,
+free_trials, free_to_paid_upgrades, subscriptions_within_1_day,
+unsubscribes_within_1_day, video_views, video_minutes_watched, downloads,
+downloads_day7, downloads_day30, downloads_day90, podcast_preview_downloads
+and podcast_preview_downloads_day30. Substack returns clicks and clicked as
+separate fields. Only clicks is sortable here. Neither field substitutes for
+the other. Their exact counting rules are undocumented.
+
 ## Result
 
 Each row has its `rank` (position from `offset + 1`), `post_id`, `title`,
@@ -50,7 +60,7 @@ Each row has its `rank` (position from `offset + 1`), `post_id`, `title`,
 
 ## Ordering and coverage
 
-Rows keep Substack's order; nothing is re-sorted. Checked on September 14, 2026:
+Rows keep Substack's order; nothing is re-sorted. Checked on September 14, 2026 for the original nine keys and December 14 for the ten additional keys:
 
 - Numeric values are correctly ordered in both directions for every accepted metric.
 - Rows missing a count field come last in descending order and first in ascending order.

@@ -23,6 +23,8 @@ describe("rankPosts", () => {
     });
     expect(result.rows.map(r => r.value)).toEqual([2, 1]);
     expect(result.rows[0].metrics).toMatchObject({ downloads_day30: 0, video_views: null });
+    expect(Object.keys(result.rows[0].metrics)).toHaveLength(39);
+    if (metric === "clicks") expect(result.rows[0].metrics).toMatchObject({ clicks: 2, clicked: 5 });
     expect(result.rows[0].absent_metrics).not.toContain("video_views");
     expect(result.rows[1].absent_metrics).toContain("video_views");
   });

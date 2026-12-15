@@ -477,8 +477,8 @@ describe("draft settings", () => {
     expect(f.client.writeDraft).toHaveBeenCalledTimes(1);
   });
 
-  it("ignores unknown optional settings only for unrelated edits", async () => {
-    const f = fixture({ ...settings, default_comment_sort: 42 });
+  it.each([{ default_comment_sort: 42 }, { default_comment_sort: "unknown" }, { write_comment_permissions: "unknown" }, { cover_image: {} }])("ignores unknown optional settings %j only for unrelated edits", async value => {
+    const f = fixture({ ...settings, ...value });
     await expect(planDraftUpdate(f.client, { draft_id: change.draft_id, title: "New title" }, "example")).resolves.toHaveProperty("receipt");
     await expect(planDraftUpdate(f.client, change, "example")).rejects.toMatchObject({ code: "setting_not_returned" });
   });

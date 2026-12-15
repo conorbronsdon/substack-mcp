@@ -126,13 +126,13 @@ one upstream draft key:
   credentials or a port. Use a direct /public/images/ file (PNG, JPEG, GIF, WebP or AVIF) without a query or fragment. CDN proxy URLs are refused. Upload a local or remote image with `upload_image` first.
   Other URLs fail with `unhosted_cover_image` before any read. These tools never
   fetch or upload images.
-- Each requested setting appears in `changes` with a bounded before/after
-  preview. Every returned setting is part of the baseline fingerprint, so a
+- Each changed setting appears in `changes` with a bounded before/after
+  preview. Every recognized, well-formed setting is part of the baseline fingerprint, so a
   concurrent change to any of them makes apply fail with `stale_draft`, even
   when you did not request that setting.
 - If the draft does not return a requested setting, the plan fails with
   `setting_not_returned` and the missing upstream key in `invalid_fields`. A
-  missing field cannot be previewed, stale-checked or verified.
+  missing field cannot be previewed, stale-checked or verified. Malformed optional settings and unknown comment values count as missing. If a requested field disappears after a write, the result is unverified.
 - The PUT contains only the requested keys. The body and unrequested settings
   are not resent. Readback compares each requested key exactly; an upstream
   normalization (for example a changed slug) is reported as `readback_mismatch`.

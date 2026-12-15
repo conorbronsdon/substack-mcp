@@ -145,6 +145,18 @@ describe("agent feedback when enabled", () => {
     } finally { await c.close(); }
   });
 
+  it("counts UTF-8 bytes and leaves a full file unchanged", () => {
+    const dir = tempDir();
+    const log = new FeedbackLog(dir);
+    const path = join(dir, FEEDBACK_FILE);
+    expect(log.append(FEEDBACK_FILE, { message: "first" })).toBe(true);
+    const size = 5 * 1024 * 1024 - 100;
+    appendFileSync(path, " ".repeat(size - statSync(path).size));
+    expect(log.append(FEEDBACK_FILE, { message: "界".repeat(35) })).toBe(false);
+    expect(statSync(path).size).toBe(size);
+    expect(log.append(FEEDBACK_FILE, { message: "last" })).toBe(true);
+  });
+
   it("skips a corrupt line instead of hiding every record", async () => {
     const dir = tempDir();
     const log = new FeedbackLog(dir);

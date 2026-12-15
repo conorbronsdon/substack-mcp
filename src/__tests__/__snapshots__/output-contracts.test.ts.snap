@@ -5058,6 +5058,37 @@ exports[`stable output contracts > classifies any public schema drift as potenti
           "maxLength": 200000,
           "type": "string",
         },
+        "comment_permissions": {
+          "description": "Who can comment. Editor support is unverified. Sent as \`write_comment_permissions\`.",
+          "enum": [
+            "everyone",
+            "subscribers",
+            "only_paid",
+            "none",
+          ],
+          "type": "string",
+        },
+        "comment_sort": {
+          "description": "Default comment order. Editor support is unverified. Sent as \`default_comment_sort\`.",
+          "enum": [
+            "best_first",
+            "most_recent_first",
+            "oldest_first",
+          ],
+          "type": "string",
+        },
+        "cover_image": {
+          "anyOf": [
+            {
+              "maxLength": 2048,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Substack-hosted HTTPS image URL (for example from upload_image), or null to remove the cover. Never fetched or uploaded here. Sent as \`cover_image\`.",
+        },
         "draft_id": {
           "exclusiveMinimum": 0,
           "maximum": 9007199254740991,
@@ -5141,6 +5172,61 @@ exports[`stable output contracts > classifies any public schema drift as potenti
             "second",
           ],
           "type": "string",
+        },
+        "seo_description": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Search engine description; null clears the override. Sent as \`search_engine_description\`.",
+        },
+        "seo_title": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Search engine title; null clears the override. Sent as \`search_engine_title\`.",
+        },
+        "slug": {
+          "description": "URL slug: lowercase ASCII letters, digits and single hyphens. Sent as \`slug\`.",
+          "maxLength": 256,
+          "minLength": 1,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "type": "string",
+        },
+        "social_description": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Social preview description; null clears it. Sent as \`description\`.",
+        },
+        "social_title": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Social preview title; null clears the override. Sent as \`social_title\`.",
         },
         "subtitle": {
           "maxLength": 10000,
@@ -5340,10 +5426,18 @@ exports[`stable output contracts > classifies any public schema drift as potenti
               "subtitle",
               "body",
               "audience",
+              "slug",
+              "seo_title",
+              "seo_description",
+              "social_title",
+              "social_description",
+              "cover_image",
+              "comment_permissions",
+              "comment_sort",
             ],
             "type": "string",
           },
-          "maxItems": 4,
+          "maxItems": 12,
           "type": "array",
         },
         "changes": {
@@ -5456,6 +5550,14 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                   "subtitle",
                   "body",
                   "audience",
+                  "slug",
+                  "seo_title",
+                  "seo_description",
+                  "social_title",
+                  "social_description",
+                  "cover_image",
+                  "comment_permissions",
+                  "comment_sort",
                 ],
                 "type": "string",
               },
@@ -5475,7 +5577,7 @@ exports[`stable output contracts > classifies any public schema drift as potenti
             ],
             "type": "object",
           },
-          "maxItems": 4,
+          "maxItems": 12,
           "type": "array",
         },
         "editor_url": {
@@ -6982,6 +7084,37 @@ exports[`stable output contracts > classifies any public schema drift as potenti
           "maxLength": 200000,
           "type": "string",
         },
+        "comment_permissions": {
+          "description": "Who can comment. Editor support is unverified. Sent as \`write_comment_permissions\`.",
+          "enum": [
+            "everyone",
+            "subscribers",
+            "only_paid",
+            "none",
+          ],
+          "type": "string",
+        },
+        "comment_sort": {
+          "description": "Default comment order. Editor support is unverified. Sent as \`default_comment_sort\`.",
+          "enum": [
+            "best_first",
+            "most_recent_first",
+            "oldest_first",
+          ],
+          "type": "string",
+        },
+        "cover_image": {
+          "anyOf": [
+            {
+              "maxLength": 2048,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Substack-hosted HTTPS image URL (for example from upload_image), or null to remove the cover. Never fetched or uploaded here. Sent as \`cover_image\`.",
+        },
         "draft_id": {
           "exclusiveMinimum": 0,
           "maximum": 9007199254740991,
@@ -7124,6 +7257,61 @@ exports[`stable output contracts > classifies any public schema drift as potenti
           ],
           "type": "object",
         },
+        "seo_description": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Search engine description; null clears the override. Sent as \`search_engine_description\`.",
+        },
+        "seo_title": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Search engine title; null clears the override. Sent as \`search_engine_title\`.",
+        },
+        "slug": {
+          "description": "URL slug: lowercase ASCII letters, digits and single hyphens. Sent as \`slug\`.",
+          "maxLength": 256,
+          "minLength": 1,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "type": "string",
+        },
+        "social_description": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Social preview description; null clears it. Sent as \`description\`.",
+        },
+        "social_title": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Social preview title; null clears the override. Sent as \`social_title\`.",
+        },
         "subtitle": {
           "maxLength": 10000,
           "type": "string",
@@ -7178,10 +7366,18 @@ exports[`stable output contracts > classifies any public schema drift as potenti
               "subtitle",
               "body",
               "audience",
+              "slug",
+              "seo_title",
+              "seo_description",
+              "social_title",
+              "social_description",
+              "cover_image",
+              "comment_permissions",
+              "comment_sort",
             ],
             "type": "string",
           },
-          "maxItems": 4,
+          "maxItems": 12,
           "type": "array",
         },
         "code": {
@@ -7223,10 +7419,18 @@ exports[`stable output contracts > classifies any public schema drift as potenti
               "subtitle",
               "body",
               "audience",
+              "slug",
+              "seo_title",
+              "seo_description",
+              "social_title",
+              "social_description",
+              "cover_image",
+              "comment_permissions",
+              "comment_sort",
             ],
             "type": "string",
           },
-          "maxItems": 4,
+          "maxItems": 12,
           "type": "array",
         },
         "publication": {
@@ -12296,6 +12500,37 @@ exports[`stable output contracts > classifies any public schema drift as potenti
           "maxLength": 200000,
           "type": "string",
         },
+        "comment_permissions": {
+          "description": "Who can comment. Editor support is unverified. Sent as \`write_comment_permissions\`.",
+          "enum": [
+            "everyone",
+            "subscribers",
+            "only_paid",
+            "none",
+          ],
+          "type": "string",
+        },
+        "comment_sort": {
+          "description": "Default comment order. Editor support is unverified. Sent as \`default_comment_sort\`.",
+          "enum": [
+            "best_first",
+            "most_recent_first",
+            "oldest_first",
+          ],
+          "type": "string",
+        },
+        "cover_image": {
+          "anyOf": [
+            {
+              "maxLength": 2048,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Substack-hosted HTTPS image URL (for example from upload_image), or null to remove the cover. Never fetched or uploaded here. Sent as \`cover_image\`.",
+        },
         "draft_id": {
           "exclusiveMinimum": 0,
           "maximum": 9007199254740991,
@@ -12371,6 +12606,61 @@ exports[`stable output contracts > classifies any public schema drift as potenti
           "maxItems": 16,
           "minItems": 1,
           "type": "array",
+        },
+        "seo_description": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Search engine description; null clears the override. Sent as \`search_engine_description\`.",
+        },
+        "seo_title": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Search engine title; null clears the override. Sent as \`search_engine_title\`.",
+        },
+        "slug": {
+          "description": "URL slug: lowercase ASCII letters, digits and single hyphens. Sent as \`slug\`.",
+          "maxLength": 256,
+          "minLength": 1,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "type": "string",
+        },
+        "social_description": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Social preview description; null clears it. Sent as \`description\`.",
+        },
+        "social_title": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Social preview title; null clears the override. Sent as \`social_title\`.",
         },
         "subtitle": {
           "maxLength": 10000,
@@ -12569,10 +12859,18 @@ exports[`stable output contracts > classifies any public schema drift as potenti
               "subtitle",
               "body",
               "audience",
+              "slug",
+              "seo_title",
+              "seo_description",
+              "social_title",
+              "social_description",
+              "cover_image",
+              "comment_permissions",
+              "comment_sort",
             ],
             "type": "string",
           },
-          "maxItems": 4,
+          "maxItems": 12,
           "type": "array",
         },
         "changes": {
@@ -12685,6 +12983,14 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                   "subtitle",
                   "body",
                   "audience",
+                  "slug",
+                  "seo_title",
+                  "seo_description",
+                  "social_title",
+                  "social_description",
+                  "cover_image",
+                  "comment_permissions",
+                  "comment_sort",
                 ],
                 "type": "string",
               },
@@ -12704,7 +13010,7 @@ exports[`stable output contracts > classifies any public schema drift as potenti
             ],
             "type": "object",
           },
-          "maxItems": 4,
+          "maxItems": 12,
           "type": "array",
         },
         "editor_url": {
@@ -14171,6 +14477,37 @@ exports[`stable output contracts > classifies any public schema drift as potenti
           "maxLength": 200000,
           "type": "string",
         },
+        "comment_permissions": {
+          "description": "Who can comment. Editor support is unverified. Sent as \`write_comment_permissions\`.",
+          "enum": [
+            "everyone",
+            "subscribers",
+            "only_paid",
+            "none",
+          ],
+          "type": "string",
+        },
+        "comment_sort": {
+          "description": "Default comment order. Editor support is unverified. Sent as \`default_comment_sort\`.",
+          "enum": [
+            "best_first",
+            "most_recent_first",
+            "oldest_first",
+          ],
+          "type": "string",
+        },
+        "cover_image": {
+          "anyOf": [
+            {
+              "maxLength": 2048,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Substack-hosted HTTPS image URL (for example from upload_image), or null to remove the cover. Never fetched or uploaded here. Sent as \`cover_image\`.",
+        },
         "draft_id": {
           "exclusiveMinimum": 0,
           "maximum": 9007199254740991,
@@ -14305,6 +14642,61 @@ exports[`stable output contracts > classifies any public schema drift as potenti
           ],
           "type": "object",
         },
+        "seo_description": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Search engine description; null clears the override. Sent as \`search_engine_description\`.",
+        },
+        "seo_title": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Search engine title; null clears the override. Sent as \`search_engine_title\`.",
+        },
+        "slug": {
+          "description": "URL slug: lowercase ASCII letters, digits and single hyphens. Sent as \`slug\`.",
+          "maxLength": 256,
+          "minLength": 1,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "type": "string",
+        },
+        "social_description": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Social preview description; null clears it. Sent as \`description\`.",
+        },
+        "social_title": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Social preview title; null clears the override. Sent as \`social_title\`.",
+        },
         "subtitle": {
           "maxLength": 10000,
           "type": "string",
@@ -14358,10 +14750,18 @@ exports[`stable output contracts > classifies any public schema drift as potenti
               "subtitle",
               "body",
               "audience",
+              "slug",
+              "seo_title",
+              "seo_description",
+              "social_title",
+              "social_description",
+              "cover_image",
+              "comment_permissions",
+              "comment_sort",
             ],
             "type": "string",
           },
-          "maxItems": 4,
+          "maxItems": 12,
           "type": "array",
         },
         "code": {
@@ -14403,10 +14803,18 @@ exports[`stable output contracts > classifies any public schema drift as potenti
               "subtitle",
               "body",
               "audience",
+              "slug",
+              "seo_title",
+              "seo_description",
+              "social_title",
+              "social_description",
+              "cover_image",
+              "comment_permissions",
+              "comment_sort",
             ],
             "type": "string",
           },
-          "maxItems": 4,
+          "maxItems": 12,
           "type": "array",
         },
         "publication": {

@@ -430,6 +430,14 @@ describe("draft settings", () => {
     expect(client.getPublication).not.toHaveBeenCalled(); expect(client.writeDraft).not.toHaveBeenCalled();
   });
 
+  it("rejects a stale plan if the API stops returning a reviewed setting", async () => {
+    const f = fixture(settings);
+    const plan = await planDraftUpdate(f.client, change, "example");
+    Reflect.deleteProperty(f.state, "default_comment_sort");
+    await expect(applyDraftUpdate(f.client, { ...change, receipt: plan.receipt }, "example")).rejects.toMatchObject({ code: "stale_draft" });
+    expect(f.client.writeDraft).not.toHaveBeenCalled();
+  });
+
   it("refuses a requested setting the draft does not return, without a PUT", async () => {
     const { client } = fixture();
     const error = await planDraftUpdate(client, { draft_id: 42, title: "Revised title", comment_sort: "best_first", social_description: "x" }, "example").catch(error => error) as DraftChangeError;

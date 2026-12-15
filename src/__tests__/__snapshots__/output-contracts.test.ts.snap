@@ -5059,7 +5059,7 @@ exports[`stable output contracts > classifies any public schema drift as potenti
           "type": "string",
         },
         "comment_permissions": {
-          "description": "Who can comment. Sent as \`write_comment_permissions\`.",
+          "description": "Who can comment. Editor support is unverified. Sent as \`write_comment_permissions\`.",
           "enum": [
             "everyone",
             "subscribers",
@@ -5069,7 +5069,7 @@ exports[`stable output contracts > classifies any public schema drift as potenti
           "type": "string",
         },
         "comment_sort": {
-          "description": "Default comment order. Sent as \`default_comment_sort\`.",
+          "description": "Default comment order. Editor support is unverified. Sent as \`default_comment_sort\`.",
           "enum": [
             "best_first",
             "most_recent_first",
@@ -6869,7 +6869,7 @@ exports[`stable output contracts > classifies any public schema drift as potenti
           "type": "string",
         },
         "comment_permissions": {
-          "description": "Who can comment. Sent as \`write_comment_permissions\`.",
+          "description": "Who can comment. Editor support is unverified. Sent as \`write_comment_permissions\`.",
           "enum": [
             "everyone",
             "subscribers",
@@ -6879,7 +6879,7 @@ exports[`stable output contracts > classifies any public schema drift as potenti
           "type": "string",
         },
         "comment_sort": {
-          "description": "Default comment order. Sent as \`default_comment_sort\`.",
+          "description": "Default comment order. Editor support is unverified. Sent as \`default_comment_sort\`.",
           "enum": [
             "best_first",
             "most_recent_first",
@@ -12214,7 +12214,7 @@ exports[`stable output contracts > classifies any public schema drift as potenti
           "type": "string",
         },
         "comment_permissions": {
-          "description": "Who can comment. Sent as \`write_comment_permissions\`.",
+          "description": "Who can comment. Editor support is unverified. Sent as \`write_comment_permissions\`.",
           "enum": [
             "everyone",
             "subscribers",
@@ -12224,7 +12224,7 @@ exports[`stable output contracts > classifies any public schema drift as potenti
           "type": "string",
         },
         "comment_sort": {
-          "description": "Default comment order. Sent as \`default_comment_sort\`.",
+          "description": "Default comment order. Editor support is unverified. Sent as \`default_comment_sort\`.",
           "enum": [
             "best_first",
             "most_recent_first",
@@ -13975,7 +13975,7 @@ exports[`stable output contracts > classifies any public schema drift as potenti
           "type": "string",
         },
         "comment_permissions": {
-          "description": "Who can comment. Sent as \`write_comment_permissions\`.",
+          "description": "Who can comment. Editor support is unverified. Sent as \`write_comment_permissions\`.",
           "enum": [
             "everyone",
             "subscribers",
@@ -13985,7 +13985,7 @@ exports[`stable output contracts > classifies any public schema drift as potenti
           "type": "string",
         },
         "comment_sort": {
-          "description": "Default comment order. Sent as \`default_comment_sort\`.",
+          "description": "Default comment order. Editor support is unverified. Sent as \`default_comment_sort\`.",
           "enum": [
             "best_first",
             "most_recent_first",

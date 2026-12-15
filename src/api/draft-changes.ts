@@ -36,7 +36,7 @@ export function isHostedImageUrl(value: string): boolean {
   let url: URL;
   try { url = new URL(value); } catch { return false; }
   const host = url.hostname;
-  return url.protocol === "https:" && !url.username && !url.password && !url.port &&
+  return url.protocol === "https:" && !url.username && !url.password && !url.port && url.pathname !== "/" &&
     (host === "substackcdn.com" || host.endsWith(".substackcdn.com") || host === "substack-post-media.s3.amazonaws.com");
 }
 
@@ -55,8 +55,8 @@ export const draftChangesInput = z.object({
   social_description: settingText.nullable().optional().describe("Social preview description; null clears it. Sent as `description`."),
   cover_image: z.string().max(MAX_COVER_IMAGE_URL_CHARS).nullable().optional()
     .describe("Substack-hosted HTTPS image URL (for example from upload_image), or null to remove the cover. Never fetched or uploaded here. Sent as `cover_image`."),
-  comment_permissions: z.enum(COMMENT_PERMISSIONS).optional().describe("Who can comment. Sent as `write_comment_permissions`."),
-  comment_sort: z.enum(COMMENT_SORTS).optional().describe("Default comment order. Sent as `default_comment_sort`."),
+  comment_permissions: z.enum(COMMENT_PERMISSIONS).optional().describe("Who can comment. Editor support is unverified. Sent as `write_comment_permissions`."),
+  comment_sort: z.enum(COMMENT_SORTS).optional().describe("Default comment order. Editor support is unverified. Sent as `default_comment_sort`."),
   allow_unsupported: z.boolean().default(false),
 }).strict();
 

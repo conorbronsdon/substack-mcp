@@ -210,16 +210,24 @@ completeness matters. Dashboard data can also lag recent signups.
 
 ## Failed or delayed exports
 
-Every failure is one JSON envelope (CLI: stderr, MCP: an error result) with
-`code`, `file_written`, `message` and, once reading started, `pages_read`. None
-contains subscriber values or upstream error text. Upstream text can echo request data.
+The CLI reports export failures as JSON on stderr. The MCP SDK can reject
+invalid inputs before starting the tool, including missing consent or publication,
+out-of-range values, and unknown arguments. These validation errors follow
+the client protocol and may contain input details. No export starts in that case.
+
+After validation, the MCP handler returns an error result with JSON text.
+Both interfaces report `code`, `file_written` and `message`. `pages_read` and HTTP status are
+optional. Directory and filesystem failures can omit the page count even after
+reads. CLI metadata and exit codes do not apply to MCP errors. The MCP tool
+also reports `export_in_progress` if another export is active. The table covers
+both interfaces. Exit codes apply only to the CLI.
 
 | Code | What happened | What to do |
 | --- | --- | --- |
 | `export_disabled` | Feature flag not set | Set `SUBSTACK_EXPERIMENTAL_SUBSCRIBER_EXPORT=1` |
-| `invalid_arguments` | Missing consent, purpose or output; bad filter (`fields` names it); unknown column; relative MCP path | Fix the arguments |
+| `invalid_arguments` | Missing consent, purpose or output; bad filter (`fields` names it); unknown column; MCP path that is relative, outside the configured folder, or missing the .csv extension | Fix the arguments |
 | `column_unavailable` | A requested column cannot be exported | See `unavailable_columns` |
-| `output_unavailable` / `network_output` | Destination exists, isn't a regular file, or is a network path | Choose another local path, or `--force` |
+| `output_unavailable` / `network_output` | Destination exists, isn't a regular file, or is a network path | Choose another local path, or `--force` (CLI only) |
 | `publication_required` / `configuration` | No publication selected, or credentials could not load | `substack-mcp doctor --json` |
 | `authentication` | Session rejected | `substack-mcp login` |
 | `reauthentication_required` | Substack wants a confirm-it's-you code | `substack-mcp login --subscriber-access` |

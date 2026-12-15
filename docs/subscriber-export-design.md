@@ -103,9 +103,19 @@ Every request is a read. Retrying cannot cause a side effect.
 
 ## Failure modes
 
-Every failure prints one JSON envelope on stderr (`ok: false`, `code`,
-`pages_read`, optional HTTP `status`, `file_written`). The MCP tool returns the
-same fields as an error result, with exit codes omitted. Only `write_failed` can
+The CLI reports export failures as JSON on stderr. The MCP SDK can reject
+invalid inputs before starting the tool, including missing consent or publication,
+out-of-range values, and unknown arguments. These validation errors follow
+the client protocol and may contain input details. No export starts in that case.
+
+After validation, the MCP handler returns an error result with JSON text.
+Both interfaces report `code`, `file_written` and `message`. `pages_read` and HTTP status are
+optional. Directory and filesystem failures can omit the page count even after
+reads. CLI metadata and exit codes do not apply to MCP errors. The MCP tool
+also reports `export_in_progress` if another export is active. The table covers
+both interfaces. Exit codes apply only to the CLI.
+
+Only `write_failed` can
 leave a file. The writer reports whether it published the CSV, and
 `file_written` repeats that: `true` when the CSV was published before the
 temporary copy's cleanup failed, `false` otherwise. A file another process
@@ -116,9 +126,9 @@ memory.
 | Code | Cause | Exit |
 | --- | --- | --- |
 | `export_disabled` | Environment flag not set to exactly `1` | 2 |
-| `invalid_arguments` | Missing consent, purpose or output; unknown option, group or column; invalid filter (`fields`); `--output -`; a relative MCP `output` | 2 |
+| `invalid_arguments` | Missing consent, purpose or output; unknown option, group or column; invalid filter (`fields`); `--output -`; MCP path that is relative, outside the configured folder, or missing the .csv extension | 2 |
 | `column_unavailable` | A requested column is known but cannot be exported (`unavailable_columns`) | 2 |
-| `output_unavailable` | Output exists without `--force`, or is a directory or symlink | 2 |
+| `output_unavailable` | Output exists without `--force` (CLI only), or is a directory or symlink | 2 |
 | `network_output` | Output is a UNC, extended-UNC, device or `//host/share` path | 2 |
 | `publication_required` | Multiple publications and no `--publication` | 2 |
 | `configuration` | Credentials could not be loaded | 1 |

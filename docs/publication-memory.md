@@ -46,7 +46,10 @@ sync_publication({"limit":5,"include_bodies":true})
 This adds one detail read per post, up to ten. Body extraction parses HTML, decodes entities and skips scripts, styles,
 templates, embedded frames and explicitly hidden elements. It does not run
 a browser, interpret CSS or follow links. Text may include paywalled material and
-may be incomplete. Check `bodies_indexed`. Metadata refreshes retain any
+may be incomplete. Check `bodies_indexed`. A body over 2,000,000 UTF-16
+units, 100,000 HTML nodes or 200 levels of nesting is recorded as unavailable
+(null `body_captured`), and the rest of the page is still indexed.
+Metadata refreshes retain any
 previously indexed text and its original `body_captured` timestamp.
 Refreshing bodies replaces that text, including clearing unavailable text.
 
@@ -109,6 +112,21 @@ Rows are ordered by absolute change with post ID breaking ties. The limit
 observed posts in the window. Check each row's actual capture times. Two
 posts can have different observation periods. The result cannot establish
 publication-wide growth or explain why a count changed.
+
+## Failure codes
+
+A failed call returns JSON `{"code": …, "message": …}` and commits nothing.
+Messages never include paths, publication keys or upstream detail.
+
+| Code | Meaning |
+|---|---|
+| `publication_changed` | The store is bound to a different publication ID than Substack now returns. Use a separate private MCP home, or reset as described below. |
+| `newer_sync_committed` | A later sync already committed a post on this page. Run the sync again. |
+| `concurrent_sync` | An observation with history enabled already exists for this post and millisecond, or the database is locked. Retry after a brief pause. |
+| `storage_not_private` | The memory directory or file isn't owner-only, or isn't a regular directory or file. |
+| `fts5_unavailable` | This Node build's SQLite lacks FTS5. Use a supported Node version or unset `SUBSTACK_ARCHIVE`. |
+| `invalid_input` | `include_bodies` was requested with a `limit` above 10. |
+| `sync_failed`, `archive_unavailable`, `comparison_unavailable`, `history_unavailable` | Any other failure of that tool, such as an upstream read error, an invalid feed or an invalid query. |
 
 ## Storage and removal
 

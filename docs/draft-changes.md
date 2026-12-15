@@ -162,9 +162,9 @@ Button URLs must be absolute HTTPS without credentials or whitespace. The previe
   well-formed document within the 10,000-node, 100-level and two-million-character
   limits. These fail with `unsafe_block_insert` before any write.
 - The plan's `block_insert_previews` show each exact node, its `paywall` side
-  (`before_paywall` is free content, `after_paywall` is paid; `no_paywall` and
+  (`before_paywall` and `after_paywall` describe position only, `no_paywall` and
   `multiple_paywalls` are reported as such) and the type and up to 48 characters
-  of text of the blocks on either side. Check the paywall side before applying.
+  of text of the blocks on either side. Check the position and the post audience before applying. Placement alone cannot establish reader access. A nested paywall prevents insertion.
 - Every other byte of the body is kept: text, links, marks, the paywall,
   footnotes and nodes this release does not understand, including numbers
   beyond JavaScript precision. The new nodes are spliced into the original

@@ -81,7 +81,7 @@ export type DraftChangeResult = z.output<typeof draftApplyOutput>;
 
 const messages = {
   unsafe_text_edit: "Each find must occur exactly once in a single editable paragraph or heading text run. Check for overlap, repeated text or unsupported draft structure. No write was attempted.",
-  unsafe_block_insert: "Each insert index must be within the draft's top-level blocks and must not separate a footnote from the content before it. The draft body must be a well-formed document within limits. No write was attempted.",
+  unsafe_block_insert: "Each insert index must be within the draft's top-level blocks and must not separate a footnote from the content before it. The draft body must be a well-formed document within limits. Paywalls must be top-level blocks. No write was attempted.",
   invalid_input: "Invalid or oversized draft changes. No write was attempted.",
   invalid_selection: "Invalid publication selection or draft ID. No write was attempted.",
   invalid_receipt: "The change receipt is invalid or belongs to a different draft or publication. Plan this change again. No write was attempted.",

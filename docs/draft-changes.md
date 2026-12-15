@@ -143,6 +143,8 @@ without converting or reserializing anything else:
 | `{ "type": "youtube", "video_id": "<11-character ID>" }` | `{"type":"youtube2","attrs":{"videoId":"<ID>"}}` |
 | `{ "type": "button", "text": "<label>", "url": "<https URL>" }` | `{"type":"button","attrs":{"url":"<URL>","text":"<label>"}}` |
 
+The same change may update title, subtitle or audience. A body replacement or literal text edit must be a separate reviewed change. Positions and paywall sides refer to the original document.
+
 Only these attributes are written. Optional editor attributes such as start
 times, button actions or styles are not invented; the editor applies its own
 defaults. Video IDs must match `[A-Za-z0-9_-]{11}` (pass the ID, not a URL).

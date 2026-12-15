@@ -23,6 +23,7 @@ describe("typed native blocks", () => {
   });
   it.each([
     { type: "youtube", video_id: "https://www.youtube.com/watch?v=exampleVid1" },
+    { ...cta, url: "https://example.com/" + "\u754c".repeat(300) },
     { ...cta, text: "One\u2028Two" }, { ...cta, text: "Read\u202e" },
     { ...cta, url: "https:example.com" }, { ...cta, url: "https://example.com\\path" },
     { type: "youtube", video_id: "short" }, { type: "youtube", video_id: "exampleVid1", start: 10 },

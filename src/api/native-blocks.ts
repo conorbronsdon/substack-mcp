@@ -16,7 +16,7 @@ function safeHttpsUrl(value: string): boolean {
   if (!/^https:\/\/[^/]/i.test(value) || /[\\\p{Cc}\p{Z}\p{Cf}\p{Cs}]/u.test(value)) return false;
   try {
     const url = new URL(value);
-    return url.protocol === "https:" && !url.username && !url.password && !!url.hostname;
+    return url.href.length <= 2048 && url.protocol === "https:" && !url.username && !url.password && !!url.hostname;
   } catch { return false; }
 }
 const label = z.string().min(1).max(200)
@@ -145,9 +145,12 @@ function textOf(node: unknown, fromEnd: boolean): string {
     const current = stack.pop();
     if (!object(current)) continue;
     if (current.type === "text" && typeof current.text === "string") { parts.push(current.text); length += current.text.length; }
-    if (!fromEnd && length >= CONTEXT_CHARS) break;
-    if (Array.isArray(current.content)) for (let i = current.content.length - 1; i >= 0; i--) stack.push(current.content[i]);
+    if (length >= CONTEXT_CHARS) break;
+    if (Array.isArray(current.content)) for (let i = 0; i < current.content.length; i++) {
+      stack.push(current.content[fromEnd ? i : current.content.length - 1 - i]);
+    }
   }
+  if (fromEnd) parts.reverse();
   // Cut on code points so a surrogate pair is never split.
   const points = Array.from(parts.join("").replace(/[\u0000-\u001f\u007f]/g, " "));
   if (fromEnd) points.reverse();

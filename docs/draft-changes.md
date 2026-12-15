@@ -149,7 +149,7 @@ Only these attributes are written. Optional editor attributes such as start
 times, button actions or styles are not invented; the editor applies its own
 defaults. Video IDs must match `[A-Za-z0-9_-]{11}` (pass the ID, not a URL).
 Button labels are 1–200 characters on one line, without surrounding spaces.
-Button URLs must be absolute HTTPS without credentials or whitespace.
+Button URLs must be absolute HTTPS without credentials or whitespace. The preview and saved block both use the normalized URL (maximum 2,048 characters).
 
 - `index` is a zero-based position among the draft's top-level blocks, as read
   by `get_draft` or `export_draft` (`/content/<index>`). The block goes before

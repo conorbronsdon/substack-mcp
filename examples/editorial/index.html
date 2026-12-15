@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';base-uri 'none';form-action 'none'">
+<title>From idea to issue · Offline tour</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:960px;padding:clamp(16px,5vw,58px);background:#faf8f0;color:#173a34;font:17px/1.56 system-ui,sans-serif}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:12px 0;border-block:1px solid #78948b}
+header,b,small,footer{font-size:.8rem;letter-spacing:.06em;font-weight:650}
+header,small{text-transform:uppercase}
+h1,h2,h3{font-family:Georgia,serif;font-weight:normal;line-height:1.1;letter-spacing:-.035em}
+h1{font-size:clamp(3rem,8vw,5.7rem);margin:36px 0 18px;max-width:15ch}
+h2{font-size:2rem;margin:10px 0}
+h3{font-size:1.65rem;margin:24px 0 10px}
+p{margin:12px 0 20px;max-width:65ch}
+a{color:#105548;font-weight:650;text-underline-offset:.18em}
+:focus-visible{outline:3px solid #ac420f;outline-offset:3px}
+small{color:#974520}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:16px;margin:34px 0}
+section{padding:clamp(18px,3vw,28px);border:1px solid #afc3b8;border-radius:10px;background:white}
+section:first-child{background:#e4eee4}
+.primary{display:inline-block;padding:.68rem 1.1rem;background:#174d40;border-radius:5px;color:white;text-decoration:none}
+code,pre{font: .9rem/1.65 ui-monospace,monospace;overflow-wrap:anywhere}
+pre{white-space:pre-wrap;background:#173a34;color:#f7fbec;padding:16px;border-radius:6px}
+summary{cursor:pointer;font-weight:650;padding:16px 0}
+details{border-top:1px solid #a8b6ae}
+footer{margin-top:30px;color:#42584d;letter-spacing:0}
+</style>
+</head>
+<body>
+<header><span>Offline tour</span><span>Substack MCP</span></header>
+<main>
+<h1>From idea to issue</h1>
+<p>Explore a fictional book club newsletter. Run these commands from the root of the Substack MCP repository with Node.js 22.13+ or Node 24. No account or model is needed.</p>
+<pre>npm ci
+npm run demo:editorial -- --show-prompt</pre>
+<p>Installation downloads dependencies. The tour launches five local servers in sequence. Compare the tools, prompts and resources available with each option enabled.</p>
+<div class="cards">
+<section><small>01 &nbsp; / &nbsp; Draft review</small><h2>Find the loose end</h2>
+<p>The <a href="issue.md">sample issue</a> contains a [TODO]. The first command shows a warning. The second exits 1 until you resolve it.</p>
+<pre>node dist/index.js drafts check examples/editorial/issue.md
+node dist/index.js drafts check examples/editorial/issue.md --strict</pre></section>
+<section><small>02 &nbsp; / &nbsp; Notes</small><h2>Read the preview</h2>
+<p>Convert the <a href="note.md">sample Note</a> to a local reading copy. Choose a fresh filename so the shell does not overwrite an existing file.</p>
+<pre>node dist/index.js notes preview examples/editorial/note.md --html &gt; note-preview.html</pre>
+<p>The two actual MCP Note creation tools publish immediately.</p></section>
+</div>
+<h2>Try a writing profile</h2>
+<p>Print settings for the fictional newsletter register. Keep the output private because it includes a local path. The command leaves the server configuration unchanged.</p>
+<pre>node dist/index.js voice config --register newsletter examples/editorial</pre>
+<p>Use your own calibrated writing when you configure a real publication. The requested profile can reach your MCP client and its model provider.</p>
+</main><footer>Offline examples · Substack MCP</footer>
+</body></html>

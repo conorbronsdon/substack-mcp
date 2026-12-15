@@ -9,6 +9,7 @@
   },
   "scripts": {
     "build": "tsc",
+    "demo:editorial": "npm run build && node scripts/editorial-tour.mjs",
     "check:release": "node scripts/check-release-metadata.mjs",
     "sync:release": "node scripts/sync-release-metadata.mjs",
     "lint": "tsc --noEmit -p tsconfig.lint.json",

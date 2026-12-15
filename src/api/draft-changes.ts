@@ -36,7 +36,7 @@ export function isHostedImageUrl(value: string): boolean {
   let url: URL;
   try { url = new URL(value); } catch { return false; }
   const host = url.hostname;
-  return url.protocol === "https:" && !url.username && !url.password && !url.port && !url.search && !url.hash &&
+  return url.href === value && !/[?#]/.test(value) && url.protocol === "https:" && !url.username && !url.password && !url.port && !url.search && !url.hash &&
     /^\/public\/images\/[A-Za-z0-9_.-]+\.(png|jpe?g|gif|webp|avif)$/i.test(url.pathname) &&
     (host === "substackcdn.com" || host.endsWith(".substackcdn.com") || host === "substack-post-media.s3.amazonaws.com");
 }

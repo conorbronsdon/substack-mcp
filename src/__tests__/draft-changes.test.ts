@@ -408,6 +408,7 @@ describe("draft settings", () => {
   ])("accepts the Substack-hosted image %s", url => expect(isHostedImageUrl(url)).toBe(true));
 
   it.each([
+    cover + "?", cover + "#", "https://substackcdn.com/image/../public/images/cover.png",
     "https://substackcdn.com/image/fetch/example.png", "http://substackcdn.com/a.png", "https://example.com/a.png", "https://substackcdn.com.example.org/a.png",
     "https://example.org/substackcdn.com/a.png", "https://user:pass@substackcdn.com/a.png", "https://substackcdn.com:8443/a.png",
     " https://substackcdn.com/a.png", "https://substackcdn.com/a b.png", "data:image/png;base64,AAAA", "C:/images/cover.png", "not a url", "",

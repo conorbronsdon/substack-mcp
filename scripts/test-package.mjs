@@ -243,6 +243,27 @@ try {
   assert.doesNotMatch(JSON.stringify(calendar), /Voice profile: Example/);
   const voice = await editorial.getPrompt({ name: 'write_in_my_voice', arguments: { task: 'Suggest a headline' } });
   assert.equal(voice.messages[1].content.resource.text, '# Voice profile: Example');
+  await editorial.close();
+  // Opt-in agent feedback, end to end through the installed binary (#235).
+  const feedbackHome = join(scratch, 'feedback-home');
+  transport = new StdioClientTransport({
+    command: process.execPath, args: [cli], stderr: 'pipe',
+    env: { ...doctorEnv, SUBSTACK_MCP_HOME: feedbackHome, SUBSTACK_AGENT_FEEDBACK: '1' },
+  });
+  const feedback = new Client({ name: 'feedback-smoke', version: '1.0.0' });
+  await feedback.connect(transport, { timeout: 10_000 });
+  const feedbackTools = (await feedback.listTools()).tools;
+  assert.equal(feedbackTools.length, tools.length + 1);
+  assert.ok(feedbackTools.some(t => t.name === 'send_feedback'));
+  for (const tool of feedbackTools.filter(t => t.name !== 'send_feedback')) assert.ok(Object.hasOwn(tool.inputSchema.properties ?? {}, 'intent'), tool.name);
+  const intended = await feedback.callTool({ name: 'create_post_comment', arguments: { account_user_id: 1, post_id: 42, body: 'Example comment', intent: 'package smoke' } });
+  assert.equal(intended.structuredContent.status, 'dry_run');
+  const filed = await feedback.callTool({ name: 'send_feedback', arguments: { message: 'Example <tool> report from the package smoke test.' } });
+  assert.deepEqual(filed.structuredContent, { recorded: true });
+  await feedback.close();
+  const feedbackEnv = { env: { SUBSTACK_MCP_HOME: feedbackHome }, encoding: 'utf8', timeout: 10_000 };
+  assert.match(execFileSync(process.execPath, [cli, 'feedback', 'list'], feedbackEnv), /package smoke test/);
+  assert.match(execFileSync(process.execPath, [cli, 'feedback', 'list', '--calls'], feedbackEnv), /"intent":"package smoke"/);
   console.log(`Installed ${pkg.name}@${pkg.version}: ${packed.files.length} files, both bins load, handshake version agrees, all ${tools.length} tools present.`);
 } finally {
   await transport?.close();

@@ -5058,10 +5058,112 @@ exports[`stable output contracts > classifies any public schema drift as potenti
           "maxLength": 200000,
           "type": "string",
         },
+        "comment_permissions": {
+          "description": "Who can comment. Editor support is unverified. Sent as \`write_comment_permissions\`.",
+          "enum": [
+            "everyone",
+            "subscribers",
+            "only_paid",
+            "none",
+          ],
+          "type": "string",
+        },
+        "comment_sort": {
+          "description": "Default comment order. Editor support is unverified. Sent as \`default_comment_sort\`.",
+          "enum": [
+            "best_first",
+            "most_recent_first",
+            "oldest_first",
+          ],
+          "type": "string",
+        },
+        "cover_image": {
+          "anyOf": [
+            {
+              "maxLength": 2048,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Substack-hosted HTTPS image URL (for example from upload_image), or null to remove the cover. Never fetched or uploaded here. Sent as \`cover_image\`.",
+        },
         "draft_id": {
           "exclusiveMinimum": 0,
           "maximum": 9007199254740991,
           "type": "integer",
+        },
+        "insert_blocks": {
+          "description": "Insert native youtube (youtube2.attrs.videoId) or button (button.attrs.text/url) blocks at top-level positions without reserializing other content. Embedded posts and mentions are not supported. No body, text_edits or allow_unsupported=true.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "block": {
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "type": {
+                        "const": "youtube",
+                        "type": "string",
+                      },
+                      "video_id": {
+                        "description": "The 11-character YouTube video ID, not a URL.",
+                        "pattern": "^[A-Za-z0-9_-]{11}$",
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "type",
+                      "video_id",
+                    ],
+                    "type": "object",
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "text": {
+                        "description": "Button label shown to readers.",
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string",
+                      },
+                      "type": {
+                        "const": "button",
+                        "type": "string",
+                      },
+                      "url": {
+                        "description": "Absolute HTTPS destination.",
+                        "maxLength": 2048,
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "type",
+                      "text",
+                      "url",
+                    ],
+                    "type": "object",
+                  },
+                ],
+              },
+              "index": {
+                "description": "Zero-based top-level position in the current draft body. The block is inserted before the block at this index; the block count appends. Indexes refer to the original body.",
+                "maximum": 10000,
+                "minimum": 0,
+                "type": "integer",
+              },
+            },
+            "required": [
+              "index",
+              "block",
+            ],
+            "type": "object",
+          },
+          "maxItems": 16,
+          "minItems": 1,
+          "type": "array",
         },
         "publication": {
           "description": "Which publication to operate on. One of: first (First), second (Second).",
@@ -5070,6 +5172,61 @@ exports[`stable output contracts > classifies any public schema drift as potenti
             "second",
           ],
           "type": "string",
+        },
+        "seo_description": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Search engine description; null clears the override. Sent as \`search_engine_description\`.",
+        },
+        "seo_title": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Search engine title; null clears the override. Sent as \`search_engine_title\`.",
+        },
+        "slug": {
+          "description": "URL slug: lowercase ASCII letters, digits and single hyphens. Sent as \`slug\`.",
+          "maxLength": 256,
+          "minLength": 1,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "type": "string",
+        },
+        "social_description": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Social preview description; null clears it. Sent as \`description\`.",
+        },
+        "social_title": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Social preview title; null clears the override. Sent as \`social_title\`.",
         },
         "subtitle": {
           "maxLength": 10000,
@@ -5117,6 +5274,151 @@ exports[`stable output contracts > classifies any public schema drift as potenti
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false,
       "properties": {
+        "block_insert_previews": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "index": {
+                "maximum": 10000,
+                "minimum": 0,
+                "type": "integer",
+              },
+              "next": {
+                "additionalProperties": false,
+                "properties": {
+                  "text": {
+                    "maxLength": 48,
+                    "type": "string",
+                  },
+                  "type": {
+                    "anyOf": [
+                      {
+                        "maxLength": 128,
+                        "type": "string",
+                      },
+                      {
+                        "type": "null",
+                      },
+                    ],
+                  },
+                },
+                "required": [
+                  "type",
+                  "text",
+                ],
+                "type": "object",
+              },
+              "node": {
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "attrs": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "videoId": {
+                            "pattern": "^[A-Za-z0-9_-]{11}$",
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "videoId",
+                        ],
+                        "type": "object",
+                      },
+                      "type": {
+                        "const": "youtube2",
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "type",
+                      "attrs",
+                    ],
+                    "type": "object",
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "attrs": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "text": {
+                            "maxLength": 200,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "url": {
+                            "maxLength": 2048,
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "url",
+                          "text",
+                        ],
+                        "type": "object",
+                      },
+                      "type": {
+                        "const": "button",
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "type",
+                      "attrs",
+                    ],
+                    "type": "object",
+                  },
+                ],
+              },
+              "paywall": {
+                "enum": [
+                  "no_paywall",
+                  "before_paywall",
+                  "after_paywall",
+                  "multiple_paywalls",
+                ],
+                "type": "string",
+              },
+              "previous": {
+                "additionalProperties": false,
+                "properties": {
+                  "text": {
+                    "maxLength": 48,
+                    "type": "string",
+                  },
+                  "type": {
+                    "anyOf": [
+                      {
+                        "maxLength": 128,
+                        "type": "string",
+                      },
+                      {
+                        "type": "null",
+                      },
+                    ],
+                  },
+                },
+                "required": [
+                  "type",
+                  "text",
+                ],
+                "type": "object",
+              },
+            },
+            "required": [
+              "index",
+              "node",
+              "paywall",
+              "previous",
+              "next",
+            ],
+            "type": "object",
+          },
+          "maxItems": 16,
+          "type": "array",
+        },
         "changed_fields": {
           "items": {
             "enum": [
@@ -5124,10 +5426,18 @@ exports[`stable output contracts > classifies any public schema drift as potenti
               "subtitle",
               "body",
               "audience",
+              "slug",
+              "seo_title",
+              "seo_description",
+              "social_title",
+              "social_description",
+              "cover_image",
+              "comment_permissions",
+              "comment_sort",
             ],
             "type": "string",
           },
-          "maxItems": 4,
+          "maxItems": 12,
           "type": "array",
         },
         "changes": {
@@ -5240,6 +5550,14 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                   "subtitle",
                   "body",
                   "audience",
+                  "slug",
+                  "seo_title",
+                  "seo_description",
+                  "social_title",
+                  "social_description",
+                  "cover_image",
+                  "comment_permissions",
+                  "comment_sort",
                 ],
                 "type": "string",
               },
@@ -5259,7 +5577,7 @@ exports[`stable output contracts > classifies any public schema drift as potenti
             ],
             "type": "object",
           },
-          "maxItems": 4,
+          "maxItems": 12,
           "type": "array",
         },
         "editor_url": {
@@ -6766,10 +7084,112 @@ exports[`stable output contracts > classifies any public schema drift as potenti
           "maxLength": 200000,
           "type": "string",
         },
+        "comment_permissions": {
+          "description": "Who can comment. Editor support is unverified. Sent as \`write_comment_permissions\`.",
+          "enum": [
+            "everyone",
+            "subscribers",
+            "only_paid",
+            "none",
+          ],
+          "type": "string",
+        },
+        "comment_sort": {
+          "description": "Default comment order. Editor support is unverified. Sent as \`default_comment_sort\`.",
+          "enum": [
+            "best_first",
+            "most_recent_first",
+            "oldest_first",
+          ],
+          "type": "string",
+        },
+        "cover_image": {
+          "anyOf": [
+            {
+              "maxLength": 2048,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Substack-hosted HTTPS image URL (for example from upload_image), or null to remove the cover. Never fetched or uploaded here. Sent as \`cover_image\`.",
+        },
         "draft_id": {
           "exclusiveMinimum": 0,
           "maximum": 9007199254740991,
           "type": "integer",
+        },
+        "insert_blocks": {
+          "description": "Insert native youtube (youtube2.attrs.videoId) or button (button.attrs.text/url) blocks at top-level positions without reserializing other content. Embedded posts and mentions are not supported. No body, text_edits or allow_unsupported=true.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "block": {
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "type": {
+                        "const": "youtube",
+                        "type": "string",
+                      },
+                      "video_id": {
+                        "description": "The 11-character YouTube video ID, not a URL.",
+                        "pattern": "^[A-Za-z0-9_-]{11}$",
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "type",
+                      "video_id",
+                    ],
+                    "type": "object",
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "text": {
+                        "description": "Button label shown to readers.",
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string",
+                      },
+                      "type": {
+                        "const": "button",
+                        "type": "string",
+                      },
+                      "url": {
+                        "description": "Absolute HTTPS destination.",
+                        "maxLength": 2048,
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "type",
+                      "text",
+                      "url",
+                    ],
+                    "type": "object",
+                  },
+                ],
+              },
+              "index": {
+                "description": "Zero-based top-level position in the current draft body. The block is inserted before the block at this index; the block count appends. Indexes refer to the original body.",
+                "maximum": 10000,
+                "minimum": 0,
+                "type": "integer",
+              },
+            },
+            "required": [
+              "index",
+              "block",
+            ],
+            "type": "object",
+          },
+          "maxItems": 16,
+          "minItems": 1,
+          "type": "array",
         },
         "publication": {
           "description": "Which publication to operate on. One of: first (First), second (Second).",
@@ -6837,6 +7257,61 @@ exports[`stable output contracts > classifies any public schema drift as potenti
           ],
           "type": "object",
         },
+        "seo_description": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Search engine description; null clears the override. Sent as \`search_engine_description\`.",
+        },
+        "seo_title": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Search engine title; null clears the override. Sent as \`search_engine_title\`.",
+        },
+        "slug": {
+          "description": "URL slug: lowercase ASCII letters, digits and single hyphens. Sent as \`slug\`.",
+          "maxLength": 256,
+          "minLength": 1,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "type": "string",
+        },
+        "social_description": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Social preview description; null clears it. Sent as \`description\`.",
+        },
+        "social_title": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Social preview title; null clears the override. Sent as \`social_title\`.",
+        },
         "subtitle": {
           "maxLength": 10000,
           "type": "string",
@@ -6891,10 +7366,18 @@ exports[`stable output contracts > classifies any public schema drift as potenti
               "subtitle",
               "body",
               "audience",
+              "slug",
+              "seo_title",
+              "seo_description",
+              "social_title",
+              "social_description",
+              "cover_image",
+              "comment_permissions",
+              "comment_sort",
             ],
             "type": "string",
           },
-          "maxItems": 4,
+          "maxItems": 12,
           "type": "array",
         },
         "code": {
@@ -6936,10 +7419,18 @@ exports[`stable output contracts > classifies any public schema drift as potenti
               "subtitle",
               "body",
               "audience",
+              "slug",
+              "seo_title",
+              "seo_description",
+              "social_title",
+              "social_description",
+              "cover_image",
+              "comment_permissions",
+              "comment_sort",
             ],
             "type": "string",
           },
-          "maxItems": 4,
+          "maxItems": 12,
           "type": "array",
         },
         "publication": {
@@ -12009,10 +12500,167 @@ exports[`stable output contracts > classifies any public schema drift as potenti
           "maxLength": 200000,
           "type": "string",
         },
+        "comment_permissions": {
+          "description": "Who can comment. Editor support is unverified. Sent as \`write_comment_permissions\`.",
+          "enum": [
+            "everyone",
+            "subscribers",
+            "only_paid",
+            "none",
+          ],
+          "type": "string",
+        },
+        "comment_sort": {
+          "description": "Default comment order. Editor support is unverified. Sent as \`default_comment_sort\`.",
+          "enum": [
+            "best_first",
+            "most_recent_first",
+            "oldest_first",
+          ],
+          "type": "string",
+        },
+        "cover_image": {
+          "anyOf": [
+            {
+              "maxLength": 2048,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Substack-hosted HTTPS image URL (for example from upload_image), or null to remove the cover. Never fetched or uploaded here. Sent as \`cover_image\`.",
+        },
         "draft_id": {
           "exclusiveMinimum": 0,
           "maximum": 9007199254740991,
           "type": "integer",
+        },
+        "insert_blocks": {
+          "description": "Insert native youtube (youtube2.attrs.videoId) or button (button.attrs.text/url) blocks at top-level positions without reserializing other content. Embedded posts and mentions are not supported. No body, text_edits or allow_unsupported=true.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "block": {
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "type": {
+                        "const": "youtube",
+                        "type": "string",
+                      },
+                      "video_id": {
+                        "description": "The 11-character YouTube video ID, not a URL.",
+                        "pattern": "^[A-Za-z0-9_-]{11}$",
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "type",
+                      "video_id",
+                    ],
+                    "type": "object",
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "text": {
+                        "description": "Button label shown to readers.",
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string",
+                      },
+                      "type": {
+                        "const": "button",
+                        "type": "string",
+                      },
+                      "url": {
+                        "description": "Absolute HTTPS destination.",
+                        "maxLength": 2048,
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "type",
+                      "text",
+                      "url",
+                    ],
+                    "type": "object",
+                  },
+                ],
+              },
+              "index": {
+                "description": "Zero-based top-level position in the current draft body. The block is inserted before the block at this index; the block count appends. Indexes refer to the original body.",
+                "maximum": 10000,
+                "minimum": 0,
+                "type": "integer",
+              },
+            },
+            "required": [
+              "index",
+              "block",
+            ],
+            "type": "object",
+          },
+          "maxItems": 16,
+          "minItems": 1,
+          "type": "array",
+        },
+        "seo_description": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Search engine description; null clears the override. Sent as \`search_engine_description\`.",
+        },
+        "seo_title": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Search engine title; null clears the override. Sent as \`search_engine_title\`.",
+        },
+        "slug": {
+          "description": "URL slug: lowercase ASCII letters, digits and single hyphens. Sent as \`slug\`.",
+          "maxLength": 256,
+          "minLength": 1,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "type": "string",
+        },
+        "social_description": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Social preview description; null clears it. Sent as \`description\`.",
+        },
+        "social_title": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Social preview title; null clears the override. Sent as \`social_title\`.",
         },
         "subtitle": {
           "maxLength": 10000,
@@ -12059,6 +12707,151 @@ exports[`stable output contracts > classifies any public schema drift as potenti
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false,
       "properties": {
+        "block_insert_previews": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "index": {
+                "maximum": 10000,
+                "minimum": 0,
+                "type": "integer",
+              },
+              "next": {
+                "additionalProperties": false,
+                "properties": {
+                  "text": {
+                    "maxLength": 48,
+                    "type": "string",
+                  },
+                  "type": {
+                    "anyOf": [
+                      {
+                        "maxLength": 128,
+                        "type": "string",
+                      },
+                      {
+                        "type": "null",
+                      },
+                    ],
+                  },
+                },
+                "required": [
+                  "type",
+                  "text",
+                ],
+                "type": "object",
+              },
+              "node": {
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "attrs": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "videoId": {
+                            "pattern": "^[A-Za-z0-9_-]{11}$",
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "videoId",
+                        ],
+                        "type": "object",
+                      },
+                      "type": {
+                        "const": "youtube2",
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "type",
+                      "attrs",
+                    ],
+                    "type": "object",
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "attrs": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "text": {
+                            "maxLength": 200,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "url": {
+                            "maxLength": 2048,
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "url",
+                          "text",
+                        ],
+                        "type": "object",
+                      },
+                      "type": {
+                        "const": "button",
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "type",
+                      "attrs",
+                    ],
+                    "type": "object",
+                  },
+                ],
+              },
+              "paywall": {
+                "enum": [
+                  "no_paywall",
+                  "before_paywall",
+                  "after_paywall",
+                  "multiple_paywalls",
+                ],
+                "type": "string",
+              },
+              "previous": {
+                "additionalProperties": false,
+                "properties": {
+                  "text": {
+                    "maxLength": 48,
+                    "type": "string",
+                  },
+                  "type": {
+                    "anyOf": [
+                      {
+                        "maxLength": 128,
+                        "type": "string",
+                      },
+                      {
+                        "type": "null",
+                      },
+                    ],
+                  },
+                },
+                "required": [
+                  "type",
+                  "text",
+                ],
+                "type": "object",
+              },
+            },
+            "required": [
+              "index",
+              "node",
+              "paywall",
+              "previous",
+              "next",
+            ],
+            "type": "object",
+          },
+          "maxItems": 16,
+          "type": "array",
+        },
         "changed_fields": {
           "items": {
             "enum": [
@@ -12066,10 +12859,18 @@ exports[`stable output contracts > classifies any public schema drift as potenti
               "subtitle",
               "body",
               "audience",
+              "slug",
+              "seo_title",
+              "seo_description",
+              "social_title",
+              "social_description",
+              "cover_image",
+              "comment_permissions",
+              "comment_sort",
             ],
             "type": "string",
           },
-          "maxItems": 4,
+          "maxItems": 12,
           "type": "array",
         },
         "changes": {
@@ -12182,6 +12983,14 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                   "subtitle",
                   "body",
                   "audience",
+                  "slug",
+                  "seo_title",
+                  "seo_description",
+                  "social_title",
+                  "social_description",
+                  "cover_image",
+                  "comment_permissions",
+                  "comment_sort",
                 ],
                 "type": "string",
               },
@@ -12201,7 +13010,7 @@ exports[`stable output contracts > classifies any public schema drift as potenti
             ],
             "type": "object",
           },
-          "maxItems": 4,
+          "maxItems": 12,
           "type": "array",
         },
         "editor_url": {
@@ -13668,10 +14477,112 @@ exports[`stable output contracts > classifies any public schema drift as potenti
           "maxLength": 200000,
           "type": "string",
         },
+        "comment_permissions": {
+          "description": "Who can comment. Editor support is unverified. Sent as \`write_comment_permissions\`.",
+          "enum": [
+            "everyone",
+            "subscribers",
+            "only_paid",
+            "none",
+          ],
+          "type": "string",
+        },
+        "comment_sort": {
+          "description": "Default comment order. Editor support is unverified. Sent as \`default_comment_sort\`.",
+          "enum": [
+            "best_first",
+            "most_recent_first",
+            "oldest_first",
+          ],
+          "type": "string",
+        },
+        "cover_image": {
+          "anyOf": [
+            {
+              "maxLength": 2048,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Substack-hosted HTTPS image URL (for example from upload_image), or null to remove the cover. Never fetched or uploaded here. Sent as \`cover_image\`.",
+        },
         "draft_id": {
           "exclusiveMinimum": 0,
           "maximum": 9007199254740991,
           "type": "integer",
+        },
+        "insert_blocks": {
+          "description": "Insert native youtube (youtube2.attrs.videoId) or button (button.attrs.text/url) blocks at top-level positions without reserializing other content. Embedded posts and mentions are not supported. No body, text_edits or allow_unsupported=true.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "block": {
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "type": {
+                        "const": "youtube",
+                        "type": "string",
+                      },
+                      "video_id": {
+                        "description": "The 11-character YouTube video ID, not a URL.",
+                        "pattern": "^[A-Za-z0-9_-]{11}$",
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "type",
+                      "video_id",
+                    ],
+                    "type": "object",
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "text": {
+                        "description": "Button label shown to readers.",
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string",
+                      },
+                      "type": {
+                        "const": "button",
+                        "type": "string",
+                      },
+                      "url": {
+                        "description": "Absolute HTTPS destination.",
+                        "maxLength": 2048,
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "type",
+                      "text",
+                      "url",
+                    ],
+                    "type": "object",
+                  },
+                ],
+              },
+              "index": {
+                "description": "Zero-based top-level position in the current draft body. The block is inserted before the block at this index; the block count appends. Indexes refer to the original body.",
+                "maximum": 10000,
+                "minimum": 0,
+                "type": "integer",
+              },
+            },
+            "required": [
+              "index",
+              "block",
+            ],
+            "type": "object",
+          },
+          "maxItems": 16,
+          "minItems": 1,
+          "type": "array",
         },
         "receipt": {
           "additionalProperties": false,
@@ -13731,6 +14642,61 @@ exports[`stable output contracts > classifies any public schema drift as potenti
           ],
           "type": "object",
         },
+        "seo_description": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Search engine description; null clears the override. Sent as \`search_engine_description\`.",
+        },
+        "seo_title": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Search engine title; null clears the override. Sent as \`search_engine_title\`.",
+        },
+        "slug": {
+          "description": "URL slug: lowercase ASCII letters, digits and single hyphens. Sent as \`slug\`.",
+          "maxLength": 256,
+          "minLength": 1,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "type": "string",
+        },
+        "social_description": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Social preview description; null clears it. Sent as \`description\`.",
+        },
+        "social_title": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Social preview title; null clears the override. Sent as \`social_title\`.",
+        },
         "subtitle": {
           "maxLength": 10000,
           "type": "string",
@@ -13784,10 +14750,18 @@ exports[`stable output contracts > classifies any public schema drift as potenti
               "subtitle",
               "body",
               "audience",
+              "slug",
+              "seo_title",
+              "seo_description",
+              "social_title",
+              "social_description",
+              "cover_image",
+              "comment_permissions",
+              "comment_sort",
             ],
             "type": "string",
           },
-          "maxItems": 4,
+          "maxItems": 12,
           "type": "array",
         },
         "code": {
@@ -13829,10 +14803,18 @@ exports[`stable output contracts > classifies any public schema drift as potenti
               "subtitle",
               "body",
               "audience",
+              "slug",
+              "seo_title",
+              "seo_description",
+              "social_title",
+              "social_description",
+              "cover_image",
+              "comment_permissions",
+              "comment_sort",
             ],
             "type": "string",
           },
-          "maxItems": 4,
+          "maxItems": 12,
           "type": "array",
         },
         "publication": {

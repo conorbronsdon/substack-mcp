@@ -26,6 +26,20 @@ it.each(fixtures)("projects only known fields for %s", async (report, data) => {
   expect(JSON.stringify(result)).not.toContain("omit");
   expect(read).toHaveBeenCalledTimes(1);
 });
+it("counts both UTC endpoints and rejects tomorrow", () => {
+  const now = new Date("2026-09-23T12:00:00Z");
+  const query = { report: "retention", from_date: "2025-09-23", to_date: "2026-09-23" } as const;
+  expect(reportRequest(query, now)).toBeDefined();
+  expect(reportRequest({ ...query, from_date: "2025-09-22" }, now)).toBeUndefined();
+  expect(reportRequest({ ...query, from_date: "2026-09-21", to_date: "2026-09-24" }, now)).toBeUndefined();
+  expect(reportRequest({ report: "retention" }, now)?.window).toBe("2025-09-24 through 2026-09-23 UTC");
+});
+it("normalizes known labels and drops free text", async () => {
+  const result = await audienceReport({report:"unsubscribes"}, async () => ({rows:[
+    {reason:"Too many emails",count:1}, {reason:"example comment",count:2}
+  ]}));
+  expect(result.rows).toEqual([{reason:"too_many_emails",count:1},{reason:"unclassified",count:2}]);
+});
 it("refuses invalid windows before reading", async () => {
   const read = vi.fn();
   await expect(audienceReport({ report: "retention", from_date: "2026-01-01" }, read)).rejects.toThrow();

@@ -37,6 +37,10 @@ const locations = z.object({ locations: count, total: count });
 const series = z.array(z.array(z.unknown()).min(2).max(12)).max(10000);
 const numeric = numberLike.nullable();
 const reasons = new Set(["too_many_emails", "not_interested", "too_expensive", "other", "content", "frequency"]);
+function safeReason(raw: string | null) {
+  const key = raw?.trim().toLowerCase().replace(/[ -]+/g, "_");
+  return key && reasons.has(key) ? key : "unclassified";
+}
 const byReason = z.object({ reason: z.string().nullable(), count });
 const daily = z.object({ date, count });
 const referral = z.object({ referrals: count });
@@ -45,7 +49,7 @@ const attribution = z.object({ label: short, subs_count: count, pct_time_window_
 function points(raw: unknown, kind: string) {
   const data = series.parse(raw);
   if (!data.length) return [];
-  const header = typeof data[0][0] === "string" && /^date$/i.test(data[0][0]);
+  const header = typeof data[0][0] === "string" && /^(date|month|day|time|timestamp)$/i.test(data[0][0]);
   const names = header ? data[0].slice(1).map(n => z.enum(["Paid", "Free trials", "Total subscribers", "Free", "Followers", "ARR", "Total"]).parse(n)) : [kind];
   if (new Set(names).size !== names.length) throw new Error("Duplicate column");
   return data.slice(header ? 1 : 0).map(cells => {
@@ -68,7 +72,7 @@ function project(kind: typeof reports[number], raw: unknown): z.output<typeof ro
     case "retention_summary": return z.object({ rates: z.array(rate) }).parse(raw).rates;
     case "retention": return Object.values(z.object({ cohortStats: z.record(z.string(), z.array(cohort)) }).parse(raw).cohortStats).flat();
     case "unsubscribes": return z.object({ rows: z.array(byReason) }).parse(raw).rows.map(({reason, count}) =>
-      ({ reason: reason && reasons.has(reason) ? reason : "unclassified", count }));
+      ({ reason: safeReason(reason), count }));
     case "unsubscribes_timeseries": return z.object({ rows: z.array(daily) }).parse(raw).rows;
     case "referrals_summary": return [z.object({ gifts_sent: count, gifts_accepted: count, gifts_converted: count }).parse(raw)];
     case "referrals_leaderboard": return z.object({ rows: z.array(referral) }).parse(raw).rows.map((r,i) => ({ rank: i+1, referrals: r.referrals }));
@@ -119,7 +123,10 @@ export async function audienceReport(input: Input, read: Read) {
     const rows = report.endsWith("_timeseries") ? all.slice(-limit) : all.slice(0, limit);
     return { report, window, units, rows, returned: rows.length, truncated: all.length > limit,
       status: rows.length ? "available" : "empty", limitations };
-  } catch {
-    return { report, window, units, rows: [], returned: 0, truncated: false, status: "unsupported_shape", limitations };
+  } catch (error) {
+    const detail = error instanceof z.ZodError && error.issues.some(i => i.code === "too_big")
+      ? "The response exceeded a field or series size limit." : "The response did not match the supported report format.";
+    return { report, window, units, rows: [], returned: 0, truncated: false, status: "unsupported_shape", limitations: detail };
+
   }
 }

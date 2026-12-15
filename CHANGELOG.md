@@ -8,6 +8,9 @@ and the git tag history (`v0.1.0`–`v0.5.0`).
 
 ## [Unreleased]
 
+### Added
+- `plan_draft_update`, `update_draft` and `drafts plan/apply` accept typed `insert_blocks` (#245). Each insert places a native YouTube (`youtube2` with `attrs.videoId`) or button (`button` with `attrs.url` and `attrs.text`) block at a top-level index of an existing draft. No other attributes are invented. The new nodes are spliced into the original JSON, so text, links, marks, paywalls, footnotes and unrecognized nodes keep their exact bytes. The plan previews each node, its side of the paywall and bounded neighboring text. Indexes past the end or inside a footnote run fail closed with `unsafe_block_insert`. The receipt binds the body, the inserts and the payload. Embedded posts and mentions are preserved but not created, because their editor shapes are unverified. Live editor rendering of API-written blocks is not yet verified; see [draft changes](docs/draft-changes.md#editor-verification).
+
 ## [1.6.0] - 2026-12-13
 
 ### Added

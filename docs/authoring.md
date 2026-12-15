@@ -95,6 +95,10 @@ The internal `convertMarkdown` API returns `document`, `unsupported_nodes` and
 the complete `source_markdown`. Compatibility helpers return the document or
 content array with literal fallbacks; write integrations must use the diagnostic
 API. Arbitrary HTML embeds and native callouts are not advertised as supported. An ordinary URL remains a link, not an embed.
+To add a YouTube video or a button to an existing draft, use typed
+[`insert_blocks`](draft-changes.md#insert-youtube-and-button-blocks) in a
+reviewed draft change rather than Markdown. Embedded posts and mentions are
+not created by either path.
 
 Conversion accepts at most 200,000 JavaScript string characters, 10,000 parsed
 or generated nodes, 100 nesting levels, 100 diagnostics, and 2,000,000 serialized

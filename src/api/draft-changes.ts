@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { editNativeText, editPreviews, textEdits } from "./native-text.js";
+import { insertNativeBlocks, blockInserts, blockInsertPreviews } from "./native-blocks.js";
 import { z } from "zod";
 import { publicationOrigin } from "../auth/validate-credentials.js";
 import { convertMarkdown, MAX_MARKDOWN_CHARS, type UnsupportedMarkdownNode } from "../utils/markdown-to-prosemirror.js";
@@ -24,6 +25,7 @@ export const draftChangesInput = z.object({
   subtitle: metadataText.optional(),
   body: z.string().max(MAX_MARKDOWN_CHARS).optional(),
   text_edits: textEdits.optional(),
+  insert_blocks: blockInserts.optional(),
   audience: z.enum(["everyone", "only_paid", "founding", "only_free"]).optional(),
   allow_unsupported: z.boolean().default(false),
 }).strict();
@@ -57,6 +59,7 @@ export const draftPlanOutput = z.object({
   changed_fields: z.array(field).max(4),
   changes: z.array(z.object({ field, before: valueSummary, after: valueSummary, preview_format: z.enum(["text", "serialized_prosemirror"]) })).max(4),
   text_edit_previews: editPreviews.optional(),
+  block_insert_previews: blockInsertPreviews.optional(),
   proposed_markdown_preview: z.string().max(2000).nullable(), markdown_preview_truncated: z.boolean(),
   unsupported_nodes: z.array(diagnostic).max(100), preflight: preflightSchema,
   scheduling_fields_not_returned: z.array(z.string().max(64)).max(6), scheduling_policy: z.literal(schedulingPolicy),
@@ -78,6 +81,7 @@ export type DraftChangeResult = z.output<typeof draftApplyOutput>;
 
 const messages = {
   unsafe_text_edit: "Each find must occur exactly once in a single editable paragraph or heading text run. Check for overlap, repeated text or unsupported draft structure. No write was attempted.",
+  unsafe_block_insert: "Each insert index must be within the draft's top-level blocks and must not separate a footnote from the content before it. The draft body must be a well-formed document within limits. No write was attempted.",
   invalid_input: "Invalid or oversized draft changes. No write was attempted.",
   invalid_selection: "Invalid publication selection or draft ID. No write was attempted.",
   invalid_receipt: "The change receipt is invalid or belongs to a different draft or publication. Plan this change again. No write was attempted.",
@@ -146,8 +150,10 @@ function normalize(input: DraftChangesInput) {
   if (!parsed.success) throw new DraftChangeError("invalid_input");
   const changes = parsed.data;
   const fields = (Object.keys(editable) as EditableField[]).filter(key => changes[key] !== undefined);
-  if (changes.text_edits) {
-    if (changes.body !== undefined || changes.allow_unsupported) throw new DraftChangeError("invalid_input");
+  // One body operation per plan: Markdown replacement, literal text edits or block inserts.
+  const native = [changes.text_edits, changes.insert_blocks].filter(Boolean).length;
+  if (native) {
+    if (native > 1 || changes.body !== undefined || changes.allow_unsupported) throw new DraftChangeError("invalid_input");
     fields.push("body");
   }
   if (!fields.length) throw new DraftChangeError("invalid_input");
@@ -169,16 +175,28 @@ function normalize(input: DraftChangesInput) {
   const payloadHash = sha(canonical({ conversion_contract: CONVERSION_CONTRACT, changes, payload }));
   return { changes, payload, fields, diagnostics, payloadHash };
 }
-function resolveEdits(normalized: ReturnType<typeof normalize>, snapshot: Snapshot) {
+/** Native body operations resolve against the observed body; the payload hash then binds the result. */
+function resolveNativeBody(normalized: ReturnType<typeof normalize>, snapshot: Snapshot) {
   const { changes, payload } = normalized;
-  if (!changes.text_edits) return;
-  let result;
-  try { result = editNativeText(snapshot.draft_body, changes.text_edits, MAX_BODY_CHARS); }
-  catch { throw new DraftChangeError("unsafe_text_edit"); }
-  if (!result) throw new DraftChangeError("unsafe_text_edit");
-  payload.draft_body = result.updated;
-  normalized.payloadHash = sha(canonical({ conversion_contract: CONVERSION_CONTRACT, changes, payload }));
-  return result.previews;
+  if (changes.text_edits) {
+    let result;
+    try { result = editNativeText(snapshot.draft_body, changes.text_edits, MAX_BODY_CHARS); }
+    catch { throw new DraftChangeError("unsafe_text_edit"); }
+    if (!result) throw new DraftChangeError("unsafe_text_edit");
+    payload.draft_body = result.updated;
+    normalized.payloadHash = sha(canonical({ conversion_contract: CONVERSION_CONTRACT, changes, payload }));
+    return { text_edit_previews: result.previews };
+  }
+  if (changes.insert_blocks) {
+    let result;
+    try { result = insertNativeBlocks(snapshot.draft_body, changes.insert_blocks, MAX_BODY_CHARS); }
+    catch { throw new DraftChangeError("unsafe_block_insert"); }
+    if (!result) throw new DraftChangeError("unsafe_block_insert");
+    payload.draft_body = result.updated;
+    normalized.payloadHash = sha(canonical({ conversion_contract: CONVERSION_CONTRACT, changes, payload }));
+    return { block_insert_previews: result.previews };
+  }
+  return {};
 }
 function parseSnapshot(raw: unknown, draftId: number, publicationId: number): Snapshot {
   const parsed = snapshotSchema.safeParse(raw);
@@ -220,7 +238,7 @@ export async function planDraftUpdate(client: DraftChangeClient, input: DraftCha
   const normalized = normalize(input);
   const target = selection(client, normalized.changes.draft_id, publication);
   const { snapshot, publicationId } = await readBefore(client, target.draftId);
-  const previews = resolveEdits(normalized, snapshot);
+  const previews = resolveNativeBody(normalized, snapshot);
   const changed = changedFields(snapshot, normalized);
   const result = draftPlanOutput.safeParse({
     format_version: 1,
@@ -229,7 +247,7 @@ export async function planDraftUpdate(client: DraftChangeClient, input: DraftCha
       baseline_sha256: snapshotHash(snapshot), payload_sha256: normalized.payloadHash },
     editor_url: target.editorUrl, changed_fields: changed,
     changes: changed.map(key => ({ field: key, before: summarize(snapshot[editable[key]]), after: summarize(normalized.payload[editable[key]]!), preview_format: key === "body" ? "serialized_prosemirror" : "text" })),
-    ...(previews ? { text_edit_previews: previews } : {}),
+    ...previews,
     proposed_markdown_preview: normalized.changes.body?.slice(0, 2000) ?? null,
     markdown_preview_truncated: (normalized.changes.body?.length ?? 0) > 2000,
     unsupported_nodes: normalized.diagnostics,
@@ -249,12 +267,13 @@ export async function applyDraftUpdate(client: DraftChangeClient, input: DraftAp
   const normalized = normalize(changes);
   const target = selection(client, changes.draft_id, publication);
   if (receipt.draft_id !== target.draftId || receipt.publication !== publication || receipt.publication_url !== target.origin) throw new DraftChangeError("invalid_receipt");
-  if (!changes.text_edits && receipt.payload_sha256 !== normalized.payloadHash) throw new DraftChangeError("payload_changed");
+  const nativeBody = !!(changes.text_edits || changes.insert_blocks);
+  if (!nativeBody && receipt.payload_sha256 !== normalized.payloadHash) throw new DraftChangeError("payload_changed");
   const { snapshot, publicationId } = await readBefore(client, target.draftId);
   if (receipt.publication_id !== publicationId) throw new DraftChangeError("invalid_receipt");
   if (receipt.baseline_sha256 !== snapshotHash(snapshot)) throw new DraftChangeError("stale_draft");
-  if (changes.text_edits) {
-    resolveEdits(normalized, snapshot);
+  if (nativeBody) {
+    resolveNativeBody(normalized, snapshot);
     if (receipt.payload_sha256 !== normalized.payloadHash) throw new DraftChangeError("payload_changed");
   }
   const changed = changedFields(snapshot, normalized);

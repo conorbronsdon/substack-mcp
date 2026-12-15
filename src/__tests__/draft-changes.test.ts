@@ -396,3 +396,53 @@ describe("native text edits", () => {
     expect(client.writeDraft).not.toHaveBeenCalled();
   });
 });
+
+describe("native block inserts", () => {
+  const body = ' {"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","marks":[{"type":"link","attrs":{"href":"https://example.com"}}],"text":"Free part"},{"type":"footnoteAnchor","attrs":{"number":1}}]},' +
+    '{"type":"footnote","attrs":{"number":1},"content":[{"type":"paragraph","content":[{"type":"text","text":"Note"}]}]},' +
+    '{"type":"paywall"},{"type":"unknown_widget","attrs":{"id":9999999999999999999}}]}\n';
+  const youtube = '{"type":"youtube2","attrs":{"videoId":"exampleVid1"}}';
+  const button = '{"type":"button","attrs":{"url":"https://example.com/subscribe","text":"Subscribe"}}';
+  const change = { draft_id: 42, insert_blocks: [
+    { index: 2, block: { type: "button" as const, text: "Subscribe", url: "https://example.com/subscribe" } },
+    { index: 4, block: { type: "youtube" as const, video_id: "exampleVid1" } },
+  ] };
+  const expected = body.replace('{"type":"paywall"}', () => `${button},{"type":"paywall"}`).replace(/\]\}\n$/, () => `,${youtube}]}\n`);
+
+  it("previews the paywall side, then writes only the reviewed insertions and verifies readback", async () => {
+    const f = fixture({ draft_body: body });
+    const plan = await planDraftUpdate(f.client, change, "example");
+    expect(f.client.writeDraft).not.toHaveBeenCalled();
+    expect(plan.changed_fields).toEqual(["body"]);
+    expect(plan.proposed_markdown_preview).toBeNull();
+    expect(plan.block_insert_previews?.map(p => [p.index, p.node.type, p.paywall])).toEqual([[2, "button", "before_paywall"], [4, "youtube2", "after_paywall"]]);
+    expect(plan.preflight.counts.paywalls).toBe(1);
+    expect(draftPlanOutput.parse(plan)).toEqual(plan);
+    const result = await applyDraftUpdate(f.client, { ...change, receipt: plan.receipt }, "example");
+    expect(result).toMatchObject({ status: "verified", request_status: "accepted", write_attempts: 1, changed_fields: ["body"] });
+    expect(f.client.writeDraft).toHaveBeenCalledExactlyOnceWith(42, { draft_body: expected });
+  });
+  it("binds the exact inserts and the observed body", async () => {
+    const f = fixture({ draft_body: body });
+    const { receipt } = await planDraftUpdate(f.client, change, "example");
+    await expect(applyDraftUpdate(f.client, { ...change, insert_blocks: change.insert_blocks.slice().reverse(), receipt }, "example"))
+      .rejects.toMatchObject({ code: "payload_changed" });
+    await expect(applyDraftUpdate(f.client, { ...change, insert_blocks: [{ ...change.insert_blocks[0], index: 3 }, change.insert_blocks[1]], receipt }, "example"))
+      .rejects.toMatchObject({ code: "payload_changed" });
+    f.setState({ ...f.state, draft_body: body + " " });
+    await expect(applyDraftUpdate(f.client, { ...change, receipt }, "example")).rejects.toMatchObject({ code: "stale_draft" });
+    expect(f.client.writeDraft).not.toHaveBeenCalled();
+  });
+  it.each([{ body: "overwrite" }, { allow_unsupported: true }, { text_edits: [{ find: "Free", replace: "Open" }] }, { insert_blocks: [] },
+    { insert_blocks: [{ index: 0, block: { type: "embedded_post", url: "https://example.substack.com/p/x" } }] }])("rejects conflicting or unsupported input before reads (%#)", async extra => {
+    const { client } = fixture({ draft_body: body });
+    await expect(planDraftUpdate(client, { ...change, ...extra } as never, "example")).rejects.toMatchObject({ code: "invalid_input" });
+    expect(client.getDraft).not.toHaveBeenCalled();
+  });
+  it.each([[body, 1], [body, 5], [null, 0], ["{", 0]] as const)("refuses unsafe positions or bodies without writing (%#)", async (draft_body, index) => {
+    const { client } = fixture({ draft_body });
+    await expect(planDraftUpdate(client, { draft_id: 42, insert_blocks: [{ index, block: { type: "youtube", video_id: "exampleVid1" } }] }, "example"))
+      .rejects.toMatchObject({ code: "unsafe_block_insert" });
+    expect(client.writeDraft).not.toHaveBeenCalled();
+  });
+});

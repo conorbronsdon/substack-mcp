@@ -19,7 +19,11 @@ export function voiceProfiles(keys: string[], env: NodeJS.ProcessEnv): Map<strin
   }
   if (!paths || typeof paths !== "object" || Array.isArray(paths)) throw invalid();
   for (const [key, path] of Object.entries(paths)) {
-    if (!keys.includes(key) || typeof path !== "string") throw invalid();
+    // Name the mismatch without echoing the key or path: either may identify a private account or directory.
+    if (!keys.includes(key)) {
+      throw new Error("SUBSTACK_VOICE_PROFILES has a key that matches no configured publication. Use the exact publication keys that substack-mcp doctor --json reports.");
+    }
+    if (typeof path !== "string") throw invalid();
     const file = path.startsWith("~/") ? join(homedir(), path.slice(2)) : path;
     if (!isAbsolute(file) || !isVoiceFilename(basename(file))) throw invalid();
     profiles.set(key, file);

@@ -11,6 +11,19 @@ and the git tag history (`v0.1.0`–`v0.5.0`).
 ### Added
 - `plan_draft_update`, `update_draft` and `drafts plan/apply` accept typed `insert_blocks` (#245). Each insert places a native YouTube (`youtube2` with `attrs.videoId`) or button (`button` with `attrs.url` and `attrs.text`) block at a top-level index of an existing draft. No other attributes are invented. The new nodes are spliced into the original JSON, so text, links, marks, paywalls, footnotes and unrecognized nodes keep their exact bytes. The plan previews each node, its side of the paywall and bounded neighboring text. Indexes past the end or inside a footnote run fail closed with `unsafe_block_insert`. The receipt binds the body, the inserts and the payload. Embedded posts and mentions are preserved but not created, because their editor shapes are unverified. Live editor rendering of API-written blocks is not yet verified; see [draft changes](docs/draft-changes.md#editor-verification).
 
+### Changed
+- Local archive and history tools (#227) return failures as JSON `{code, message}` with stable codes: `publication_changed`, `newer_sync_committed`, `concurrent_sync`, `storage_not_private`, `fts5_unavailable`, `invalid_input`, or a per-tool fallback (`sync_failed`, `archive_unavailable`, `comparison_unavailable`, `history_unavailable`). Previously each tool returned one generic message for all of these. See [Failure codes](docs/publication-memory.md#failure-codes).
+- `release-state.mjs verify-npm` waits up to four minutes, with backoff, for npm to serve a just-published version. Before, it gave up after about four seconds. Registry and GitHub verification keep the short window.
+- `npm test` runs with a suite-wide offline guard (#225). Any unstubbed `fetch` to a host other than loopback is refused and fails the test, even if the code under test swallows the rejection.
+
+### Fixed
+- `text_edit_previews` context (#229) no longer splits a surrogate pair at the 48-unit window edge. Before, strict JSON parsers could reject the lone surrogate. The payload sent to Substack was never affected.
+- One post body over 2,000,000 UTF-16 units, 100,000 HTML nodes or 200 levels of nesting is now stored as unavailable text (#227). Before, it aborted body indexing for the whole page.
+- Two syncs of the same page in the same millisecond now report `concurrent_sync` instead of a generic failure (#227). The losing call still commits nothing.
+- An unknown publication key in `SUBSTACK_VOICE_PROFILES` (#226) now says so. Before, it failed with the misleading "Check the path…" message. The new message doesn't echo the key or path.
+- Top-level `--help` lists the `voice` command and `drafts check` (#226).
+- A timing-dependent login test that failed intermittently on Windows no longer depends on a 50 ms wall-clock window.
+
 ## [1.6.0] - 2026-12-13
 
 ### Added

@@ -3,17 +3,23 @@ import { z } from "zod";
 /**
  * Post rankings from Substack's dashboard email statistics (#101).
  *
- * Evidence (read-only probes, September 14, 2026): the endpoint returns
+ * Evidence (read-only probes, September 14 and December 14, 2026): the endpoint returns
  * `{ rows, total }`; `limit` above 20 is rejected with HTTP 400; a page past the
- * end is empty; and it sorts correctly in both directions for exactly the fields
+ * end is empty; and it sorts correctly in both directions for the tested fields
  * in RANK_METRICS. It silently accepts unknown `order_by` values, so only those
  * fields are allowed here. Rows can omit metric fields entirely, and rate fields
  * can be null; null rates are interleaved with numbers in sorted results.
  */
-export const RANK_METRICS = ["views", "opened", "sent", "open_rate", "click_through_rate", "signups", "subscribes", "estimated_value", "post_date"] as const;
+export const RANK_METRICS = ["views", "opened", "sent", "open_rate", "click_through_rate", "signups", "subscribes", "estimated_value", "post_date",
+  "restacks", "likes", "shares", "subscribers_finished_post", "clicks", "engagement_rate", "signups_within_1_day", "delivered", "opens", "unique_engagements"] as const;
 export const RANK_MAX_LIMIT = 20;
-export const RANK_ROW_METRICS = ["views", "sent", "delivered", "opened", "open_rate", "clicked", "click_through_rate", "signups", "subscribes", "unsubscribes", "estimated_value", "likes", "comments", "restacks"] as const;
-const RATE_METRICS = new Set(["open_rate", "click_through_rate"]);
+export const RANK_ROW_METRICS = ["views", "sent", "delivered", "opened", "open_rate", "clicked", "click_through_rate", "signups", "subscribes", "unsubscribes", "estimated_value", "likes", "comments", "restacks",
+  "shares", "subscribers_finished_post", "clicks", "engagement_rate", "signups_within_1_day", "opens", "unique_engagements",
+  "queued", "dropped", "complaints", "founding_subscribes", "annual_subscribes", "monthly_subscribes", "free_trials",
+  "free_to_paid_upgrades", "subscriptions_within_1_day", "unsubscribes_within_1_day", "video_views", "video_minutes_watched",
+  "downloads", "downloads_day7", "downloads_day30", "downloads_day90", "podcast_preview_downloads", "podcast_preview_downloads_day30",
+] as const;
+const RATE_METRICS = new Set(["open_rate", "click_through_rate", "engagement_rate"]);
 
 const positiveId = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 const count = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
@@ -116,7 +122,7 @@ export async function rankPosts(rawInput: z.input<typeof rankPostsInput>, read: 
     rows,
     semantics: [
       "Values are as reported by Substack's dashboard email statistics; this server does not recompute, fill in or estimate them.",
-      "Substack does not document rate denominators or units, so open_rate and click_through_rate are passed through unchanged.",
+      "Substack does not document rate denominators or units, so open_rate, engagement_rate and click_through_rate are passed through unchanged.",
       "value_state 'absent' means the row omitted the field; 'null' means Substack returned null. Neither is zero.",
       rate ? "When ranking by a rate, Substack places null rates among numeric rows rather than at one end; treat their positions as unranked." : "Rows without the metric appear at the end of descending pages and the start of ascending pages.",
       "total is Substack's row count for this statistics list and may exclude posts without email statistics. Pages are separate reads and can shift between calls; a page that contradicts total is rejected.",

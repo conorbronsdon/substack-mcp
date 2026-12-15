@@ -242,7 +242,7 @@ export function createServer(publications: PublicationConfig[], options: ServerO
   });
 
   registerTool("rank_posts", {
-    description: `Rank posts by one metric from Substack's dashboard email statistics: views, opened, sent, open_rate, click_through_rate, signups, subscribes, estimated_value or post_date, descending or ascending. Returns 10 rows by default, at most ${RANK_MAX_LIMIT} (Substack's page limit), with total and next_offset for continuation. One read; nothing is changed. Values are passed through as Substack reports them: this server does not recompute, fill in or estimate metrics, and Substack does not document rate denominators. Each row marks the ranked value as reported, null or absent; null and absent are not zero, and null rates can appear among numeric rows. For one post's stats by ID, use get_post_analytics.`,
+    description: `Rank posts by one metric from Substack's dashboard email statistics: choose a verified metric from the input enum, including reader completion, shares, likes, restacks and day-one signups, descending or ascending. Returns 10 rows by default, at most ${RANK_MAX_LIMIT} (Substack's page limit), with total and next_offset for continuation. One read; nothing is changed. Values are passed through as Substack reports them: this server does not recompute, fill in or estimate metrics, and Substack does not document rate denominators. Each row marks the ranked value as reported, null or absent; null and absent are not zero, and null rates can appear among numeric rows. For one post's stats by ID, use get_post_analytics.`,
     inputSchema: rankPostsInput.extend(publicationField()).strict(),
     outputSchema: rankPostsOutput.shape,
     annotations: buildAnnotations("rank_posts"),

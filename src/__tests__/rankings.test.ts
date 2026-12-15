@@ -16,12 +16,22 @@ const withoutMetrics = (post_id: number) => ({ post_id, title: `Post ${post_id}`
 afterEach(() => vi.unstubAllGlobals());
 
 describe("rankPosts", () => {
+  it.each(["restacks", "likes", "shares", "subscribers_finished_post", "clicks", "engagement_rate", "signups_within_1_day", "delivered", "opens", "unique_engagements"] as const)("ranks %s and compares optional metrics on the same page", async metric => {
+    const result = await rankPosts({ metric }, async path => {
+      expect(path).toContain("order_by=" + metric + "&");
+      return { total: 2, rows: [row(1, { [metric]: 2, downloads_day30: 0, video_views: null }), row(2, { [metric]: 1 })] };
+    });
+    expect(result.rows.map(r => r.value)).toEqual([2, 1]);
+    expect(result.rows[0].metrics).toMatchObject({ downloads_day30: 0, video_views: null });
+    expect(result.rows[0].absent_metrics).not.toContain("video_views");
+    expect(result.rows[1].absent_metrics).toContain("video_views");
+  });
   it("builds one bounded read with validated sort parameters and projects documented fields only", async () => {
     const read = vi.fn(async () => ({ rows: [row(1), row(2, { views: 90 })], total: 5 }));
     const result = await rankPosts({ metric: "views", direction: "desc", limit: 2, offset: 0 }, read);
     expect(read).toHaveBeenCalledExactlyOnceWith("/api/v1/publication/stats/email_stats?order_by=views&order_direction=desc&limit=2&offset=0");
     expect(result).toMatchObject({ source: "publication_email_stats", metric: "views", total: 5, returned: 2, has_more: true, next_offset: 2, ordering: "server", unreported_in_page: 0 });
-    expect(result.rows[0]).toMatchObject({ rank: 1, post_id: 1, value: 100, value_state: "reported", absent_metrics: [] });
+    expect(result.rows[0]).toMatchObject({ rank: 1, post_id: 1, value: 100, value_state: "reported", absent_metrics: expect.arrayContaining(["downloads_day30"]) });
     expect(Object.keys(result.rows[0].metrics)).toEqual([...RANK_ROW_METRICS]);
     expect(JSON.stringify(result)).not.toMatch(/private-(byline|tag|section)/);
     expect(rankPostsOutput.omit({ publication: true }).safeParse(result).success).toBe(true);
@@ -40,7 +50,7 @@ describe("rankPosts", () => {
     expect(result.rows.map(r => r.rank)).toEqual([1, 2, 3, 4, 5]);
     expect(result.unreported_in_page).toBe(2);
     expect(result.rows[3].absent_metrics).toEqual([...RANK_ROW_METRICS]);
-    expect(result.rows[1].absent_metrics).toEqual([]);
+    expect(result.rows[1].absent_metrics).not.toContain("open_rate");
     expect(result.semantics).toMatch(/null rates among numeric rows/);
     expect(result.semantics).toMatch(/Neither is zero/);
   });
@@ -62,7 +72,7 @@ describe("rankPosts", () => {
     await expect(rankPosts(input, async () => response)).rejects.toThrow(/no ranking can be verified/);
   });
 
-  it.each([{ limit: 21 }, { limit: 0 }, { offset: -1 }, { limit: 1.5 }, { metric: "not_a_field" }, { metric: "likes" }, { direction: "sideways" },
+  it.each([{ limit: 21 }, { limit: 0 }, { offset: -1 }, { limit: 1.5 }, { metric: "not_a_field" }, { metric: "downloads_day30" }, { direction: "sideways" },
     { section_id: 42 }, { order_by: "views" }, { metric: "views", filter: "paid" }])(
     "rejects unverified or out-of-range input before any request: %j", async input => {
       const read = vi.fn();

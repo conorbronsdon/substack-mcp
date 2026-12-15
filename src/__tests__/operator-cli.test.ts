@@ -37,7 +37,7 @@ describe("operator read commands", () => {
     ["subscribers", "get", "bad-email"], ["subscribers", "add", "reader@example.com"],
     ["analytics", "post", "1", "--publish"],
     ["analytics", "rank", "--limit", "21"], ["analytics", "rank", "--limit", "0"], ["analytics", "rank", "--offset", "-1"],
-    ["analytics", "rank", "--metric", "likes"], ["analytics", "rank", "--metric", "not_a_field"], ["analytics", "rank", "--direction", "sideways"],
+    ["analytics", "rank", "--metric", "downloads_day30"], ["analytics", "rank", "--metric", "not_a_field"], ["analytics", "rank", "--direction", "sideways"],
     ["analytics", "rank", "--section", "1"], ["analytics", "rank", "extra"], ["analytics", "rank", "--metric", "views", "--metric", "sent"],
   ])("rejects invalid arguments without resolving credentials: %j", async (...args) => {
     const output = io(), load = vi.fn();

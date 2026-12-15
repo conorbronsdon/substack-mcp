@@ -13,13 +13,14 @@ const CONTEXT_CHARS = 48;
 
 function safeHttpsUrl(value: string): boolean {
   if (/[\u0000- \u007f]/.test(value)) return false;
+  if (!/^https:\/\/[^/]/i.test(value) || /[\\\p{Cc}\p{Z}\p{Cf}\p{Cs}]/u.test(value)) return false;
   try {
     const url = new URL(value);
     return url.protocol === "https:" && !url.username && !url.password && !!url.hostname;
   } catch { return false; }
 }
 const label = z.string().min(1).max(200)
-  .refine(value => !/[\u0000-\u001f\u007f\p{Cs}]/u.test(value) && value.trim() === value, "Single-line text without leading or trailing whitespace");
+  .refine(value => !/[\p{Cc}\p{Zl}\p{Zp}\p{Cf}\p{Cs}]/u.test(value) && value.trim() === value, "Single-line text without leading or trailing whitespace");
 
 export const nativeBlock = z.discriminatedUnion("type", [
   z.object({
@@ -54,7 +55,7 @@ export const blockInsertPreviews = z.array(z.object({
 export function nativeNode(block: NativeBlockInput): { type: "button" | "youtube2"; attrs: Record<string, string> } {
   return block.type === "youtube"
     ? { type: "youtube2" as const, attrs: { videoId: block.video_id } }
-    : { type: "button" as const, attrs: { url: block.url, text: block.text } };
+    : { type: "button" as const, attrs: { url: new URL(block.url).href, text: block.text } };
 }
 
 function object(value: unknown): value is Record<string, unknown> {

@@ -736,12 +736,15 @@ Built and maintained by [Conor Bronsdon](https://github.com/conorbronsdon) for t
 - [gsc-mcp](https://github.com/conorbronsdon/gsc-mcp): query search performance, keywords, and sitemaps in Google Search Console
 - [podcast-benchmark](https://github.com/conorbronsdon/podcast-benchmark): benchmark a show against its peers using only public data
 
-**Writing tools** (agent skills unless noted; use them before `create_draft`, and the post still lands as a draft for you to review):
+**Writing tools** (agent skills unless noted)
+
 - [managing-editor](https://github.com/conorbronsdon/managing-editor): decide what to publish next, turn a backlog into a calendar, or review how a piece performed; it can read your archive, analytics, and comments through substack-mcp
 - [write-like-me](https://github.com/conorbronsdon/write-like-me): build a voice profile from your own writing, then draft and check posts against it
 - [avoid-ai-writing](https://github.com/conorbronsdon/avoid-ai-writing): audit and rewrite AI writing patterns; its validator warns when a rewrite drops a negation or hedge, makes an approximate figure exact, or swaps figures between statements
 - [avoid-ai-writing-mcp](https://github.com/conorbronsdon/avoid-ai-writing-mcp) (MCP server): the avoid-ai-writing detector as a local, deterministic MCP server
 - [fact-check](https://github.com/conorbronsdon/fact-check): list every checkable claim in a draft and check each one against primary sources; it flags and never edits
+
+For example, use managing-editor to pick a reader question for the next issue. Draft an answer with write-like-me, review the wording with avoid-ai-writing, then use fact-check to verify the figures against the original sources. Resolve any flags before calling `create_draft`. The post stays unpublished for your review.
 
 ---
 

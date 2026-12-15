@@ -64,7 +64,17 @@ export class FeedbackLog {
     const entry = this.file(name, false);
     if (!entry) return [];
     // Skip a truncated or interleaved line instead of hiding every good record.
-    return readFileSync(entry.path, "utf8").split("\n").filter(Boolean).flatMap(line => {
+    const fd = openSync(entry.path, "r");
+    let text: string;
+    try {
+      const file = fstatSync(fd);
+      if (file.dev !== entry.file.dev || file.ino !== entry.file.ino) throw new Error("Feedback file changed");
+      if (!file.isFile() || (process.platform !== "win32" && (file.mode & 0o077))) throw new Error("Private file required");
+      text = readFileSync(fd, "utf8");
+    } finally {
+      closeSync(fd);
+    }
+    return text.split("\n").filter(Boolean).flatMap(line => {
       try { return [JSON.parse(line)]; } catch { return []; }
     }).slice(-limit);
   }

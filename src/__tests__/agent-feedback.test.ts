@@ -150,9 +150,13 @@ describe("agent feedback when enabled", () => {
     const log = new FeedbackLog(dir);
     const path = join(dir, FEEDBACK_FILE);
     expect(log.append(FEEDBACK_FILE, { message: "first" })).toBe(true);
-    const size = 5 * 1024 * 1024 - 128;
+    const record = { ts: "2026-01-01T00:00:00.000Z", message: "\u754c".repeat(35) };
+    const line = JSON.stringify(record) + "\n";
+    const remaining = Buffer.byteLength(line) - 1;
+    expect(line.length).toBeLessThan(remaining);
+    const size = 5 * 1024 * 1024 - remaining;
     appendFileSync(path, " ".repeat(size - statSync(path).size));
-    expect(log.append(FEEDBACK_FILE, { message: "界".repeat(35) })).toBe(false);
+    expect(log.append(FEEDBACK_FILE, record)).toBe(false);
     expect(statSync(path).size).toBe(size);
     expect(log.append(FEEDBACK_FILE, { message: "last" })).toBe(true);
   });

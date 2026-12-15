@@ -10,7 +10,7 @@ import {
   SUBSCRIBER_EXPORT_FLAG, SUBSCRIBER_EXPORT_TOOL_FLAG, resolveColumns, validateExportFilters,
   type ExportColumn, type ExportDeps, type ExportProgress,
 } from "./api/subscriber-export.js";
-import { cleanPurpose, exportToFile, failure, preflightOutput, type ExportFailure } from "./subscriber-export-run.js";
+import { directoryChangedFailure, cleanPurpose, exportToFile, failure, preflightOutput, type ExportFailure } from "./subscriber-export-run.js";
 
 /**
  * Opt-in, local stdio only: registered when SUBSTACK_EXPERIMENTAL_SUBSCRIBER_EXPORT=1 and
@@ -72,7 +72,7 @@ export function registerSubscriberExport(server: McpServer, publications: Public
     try {
       const stat = lstatSync(directory, { bigint: true });
       if (!stat.isDirectory() || (process.platform !== "win32" && (stat.mode & 0o077n))) return null;
-      return [stat.dev, stat.ino, stat.birthtimeNs].join(":");
+      return [stat.dev, stat.ino].join(":");
     } catch { return null; }
   };
   const original = directoryIdentity();
@@ -120,7 +120,8 @@ export function registerSubscriberExport(server: McpServer, publications: Public
     running = true;
     try {
       if (/^[\\/]{2}/.test(args.output)) return fail(failure("network_output", 2, "Network destinations are not supported."));
-      if (!directoryUnchanged() || !isAbsolute(args.output) || args.output !== resolve(args.output) || dirname(args.output) !== directory ||
+      if (!directoryUnchanged()) return fail(directoryChangedFailure());
+      if (!isAbsolute(args.output) || args.output !== resolve(args.output) || dirname(args.output) !== directory ||
           !/^[^:/\\\x00-\x1f]+\.csv$/i.test(basename(args.output))) {
         return fail(failure("invalid_arguments", 2, "Choose a new CSV file directly inside the configured export directory."));
       }

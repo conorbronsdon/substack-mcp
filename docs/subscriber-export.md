@@ -98,6 +98,7 @@ Add all three variables to the server's environment and restart it:
 `columns`, `max_rows` and `max_minutes`. With several publications a
 `publication` key is required. Its differences from the CLI:
 
+- A `directory_changed` error means the directory identity or access check failed. Check the original folder for temporary files and verify its permissions before restarting the server.
 - Set `SUBSTACK_SUBSCRIBER_EXPORT_DIR` to an existing private directory with its full normalized path, no trailing separator. Use mode 0700 on macOS and Linux. On Windows, restrict inherited access to yourself. Use a local folder outside synced storage.
 - `output` must be an **absolute** path to a new .csv file directly in that directory. The server's working directory is not
   something the owner can see, so relative paths are refused.

@@ -46,9 +46,14 @@ export const failure = (code: string, exit: 1 | 2, message: string, extra: Parti
   ({ ok: false, code, exit, message, file_written: false, ...extra });
 
 /** 1-200 printable characters after trimming. */
+class DirectoryChanged extends Error {}
+export function directoryChangedFailure() {
+  return failure("directory_changed", 1, "The configured export directory changed or is no longer private. Check the original folder for temporary files, verify its permissions, and restart the server before trying again.");
+}
+
 export function cleanPurpose(value: string | undefined): string | undefined {
   const purpose = value?.trim();
-  return purpose && purpose.length <= 200 && !/[\x00-\x1f\x7f]/.test(purpose) ? purpose : undefined;
+  return purpose && purpose.length <= 200 && !/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(purpose) ? purpose : undefined;
 }
 
 /** UNC (\\host\share), extended (\\?\UNC\...), device (\\.\...) and //host/share paths; checked on input and after resolution. */
@@ -82,7 +87,7 @@ export async function exportToFile(plan: ExportPlan, publication: string, search
       { ...DEFAULT_EXPORT_BUDGET, maxRows: plan.maxRows, maxDurationMs: plan.maxMinutes * 60_000 }, deps);
     const csv = toCsv(result.rows, plan.columns);
     const stillWanted = () => {
-      if (hooks.directoryUnchanged && !hooks.directoryUnchanged()) throw new Error("Export directory changed");
+      if (hooks.directoryUnchanged && !hooks.directoryUnchanged()) throw new DirectoryChanged();
       if (hooks.signal?.aborted) throw new SubscriberExportError("cancelled", result.pages, result.rows.length);
       if (deps.now() > result.deadline_at) throw new SubscriberExportError("deadline_exceeded", result.pages, result.rows.length);
     };
@@ -90,6 +95,7 @@ export async function exportToFile(plan: ExportPlan, publication: string, search
     const written = { published: false };
     try { stillWanted(); await writeAtomic(plan.output, csv, plan.force, written, stillWanted); }
     catch (error) {
+      if (error instanceof DirectoryChanged) return directoryChangedFailure();
       if (error instanceof SubscriberExportError) throw error;
       return failure("write_failed", 1, "Writing the CSV failed. Check the output path and the output directory for a leftover temporary file, and delete any copy you should not keep. No subscriber data was printed.",
         { file_written: written.published });

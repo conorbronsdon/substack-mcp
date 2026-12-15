@@ -100,6 +100,7 @@ describe("export_subscribers is opt-in and stdio-only", () => {
       const result = await c.client.callTool({ name: EXPORT_TOOL_NAME, arguments: {
         output: join(dir, "out.csv"), purpose, confirm_subscriber_pii: true } });
       expect(result.isError).toBe(true);
+      expect(JSON.parse(text(result))).toMatchObject({ code: "directory_changed", file_written: false });
       if (when === "before") expect(fetch).not.toHaveBeenCalled();
       else expect(fetch).toHaveBeenCalled();
       expect(await readdir(dir)).toEqual([]);

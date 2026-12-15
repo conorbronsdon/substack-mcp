@@ -1,7 +1,8 @@
 # Review and apply draft changes
 
 In 0.9, `update_draft` requires a receipt from `plan_draft_update`. The existing
-title, subtitle, Markdown body and audience fields remain available. Clients
+title, subtitle, Markdown body and audience fields remain available, and
+[draft settings](#change-draft-settings) use the same flow. Clients
 that previously called `update_draft` directly must adopt the two-step flow.
 
 1. Read the current draft with `get_draft` or `export_draft`.
@@ -23,14 +24,14 @@ listed in the plan; their absence does not prove a draft is unscheduled.
 ```
 
 Pass this object to planning. For applying, add `"receipt": { ... }` using the
-complete receipt returned by that plan. A changed title, body or
+complete receipt returned by that plan. A changed title, body, setting or
 `allow_unsupported` acknowledgment requires a new plan. Unsupported Markdown
 is rejected unless explicitly acknowledged during planning and applying.
 
 ## What the receipt guarantees
 
-The versioned receipt hashes the observed body, metadata, publication/state
-fields and available revision timestamps. A second hash binds the exact input,
+The versioned receipt hashes the observed body, metadata, returned settings,
+publication/state fields and available revision timestamps. A second hash binds the exact input,
 converted payload and conversion contract. Apply reads the draft again and
 rejects a changed fingerprint before sending a PUT. A matching no-op sends no PUT.
 
@@ -89,6 +90,56 @@ pre-write failures; 2 for usage/input-file errors; 3 for unverified apply; 4 for
 conflicting readback. Operational errors are JSON on stderr; results are JSON
 on stdout. `drafts --help` is offline. Inspect ambiguous outcomes before any
 further write; do not automatically retry the command.
+
+## Change draft settings
+
+The same plan and apply flow changes these settings, alone or together with
+the title, subtitle, body, `text_edits` or audience. Each tool-facing field maps to
+one upstream draft key:
+
+| Field | Upstream key | Accepted values |
+| --- | --- | --- |
+| `slug` | `slug` | 1–256 lowercase ASCII letters, digits and single inner hyphens |
+| `seo_title` | `search_engine_title` | Text up to 2,000 characters, or `null` to clear the override |
+| `seo_description` | `search_engine_description` | Text up to 2,000 characters, or `null` |
+| `social_title` | `social_title` | Text up to 2,000 characters, or `null` |
+| `social_description` | `description` | Text up to 2,000 characters, or `null` (this is not the subtitle) |
+| `cover_image` | `cover_image` | A Substack-hosted HTTPS image URL, or `null` to remove the cover |
+| `comment_permissions` | `write_comment_permissions` | `everyone`, `subscribers`, `only_paid` or `none` |
+| `comment_sort` | `default_comment_sort` | `best_first`, `most_recent_first` or `oldest_first` |
+
+~~~json
+{
+  "draft_id": 42,
+  "slug": "reviewed-slug",
+  "seo_title": "Reviewed search title",
+  "cover_image": "https://substack-post-media.s3.amazonaws.com/public/images/example_1200x630.png",
+  "comment_permissions": "only_paid"
+}
+~~~
+
+- Use the tool-facing names. Upstream key names are rejected as unknown input.
+- `null` and omission are different. Omitting a field leaves it untouched;
+  `null` asks Substack to clear it. The receipt binds which one you reviewed.
+- Uploads stay explicit. `cover_image` must already be on `substackcdn.com`
+  or `substack-post-media.s3.amazonaws.com`, over HTTPS without
+  credentials or a port. Use a direct /public/images/ file (PNG, JPEG, GIF, WebP or AVIF) without a query or fragment. CDN proxy URLs are refused. Upload a local or remote image with `upload_image` first.
+  Other URLs fail with `unhosted_cover_image` before any read. These tools never
+  fetch or upload images.
+- Each changed setting appears in `changes` with a bounded before/after
+  preview. Every recognized, well-formed setting is part of the baseline fingerprint, so a
+  concurrent change to any of them makes apply fail with `stale_draft`, even
+  when you did not request that setting.
+- If the draft does not return a requested setting, the plan fails with
+  `setting_not_returned` and the missing upstream key in `invalid_fields`. A
+  missing field cannot be previewed, stale-checked or verified. Optional settings with unsupported types, excessive lengths or unknown comment values count as missing. Changes between two such values are outside the fingerprint. Existing text, slugs and image URLs can be previewed even if they no longer meet the stricter rules for new values. Only newly supplied settings are sent. If a requested field disappears after a write, the result is unverified.
+- The PUT contains only the requested keys. The body and unrequested settings
+  are not resent. Readback compares each requested key exactly; an upstream
+  normalization (for example a changed slug) is reported as `readback_mismatch`.
+  Readback does not check that unrequested settings stayed unchanged.
+- The accepted value lists for comment permissions and sort are this release's
+  best understanding of Substack's editor. They have not been confirmed against a
+  live publication; check readback and the editor after applying.
 
 ## Correct text while keeping native blocks
 

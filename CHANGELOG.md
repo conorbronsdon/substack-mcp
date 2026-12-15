@@ -8,7 +8,11 @@ and the git tag history (`v0.1.0`–`v0.5.0`).
 
 ## [Unreleased]
 
+### Added
+- `plan_draft_update`, `update_draft` and `drafts plan/apply` change [draft settings](docs/draft-changes.md#change-draft-settings) (#244): `slug`, `seo_title`, `seo_description`, `social_title`, `social_description`, `cover_image`, `comment_permissions` and `comment_sort`. They map to the upstream keys `slug`, `search_engine_title`, `search_engine_description`, `social_title`, `description`, `cover_image`, `write_comment_permissions` and `default_comment_sort`. Each requested setting gets a bounded before/after preview, a receipt binding and an exact readback check. `null` clears a text override or the cover; omission leaves it untouched. The PUT carries only the requested keys. `cover_image` must already be a Substack-hosted HTTPS URL (use `upload_image` first); other URLs within the length limit fail with `unhosted_cover_image` before any read. A requested setting the draft does not return fails with `setting_not_returned`.
+
 ### Changed
+- The receipt baseline now also fingerprints these settings when the draft returns them. A concurrent change to any of them makes apply fail with `stale_draft`. A plan made before upgrading can fail the same way; plan again.
 - Local archive and history tools (#227) return failures as JSON `{code, message}` with stable codes: `publication_changed`, `newer_sync_committed`, `concurrent_sync`, `storage_not_private`, `fts5_unavailable`, `invalid_input`, or a per-tool fallback (`sync_failed`, `archive_unavailable`, `comparison_unavailable`, `history_unavailable`). Previously each tool returned one generic message for all of these. See [Failure codes](docs/publication-memory.md#failure-codes).
 - `release-state.mjs verify-npm` waits up to four minutes, with backoff, for npm to serve a just-published version. Before, it gave up after about four seconds. Registry and GitHub verification keep the short window.
 - `npm test` runs with a suite-wide offline guard (#225). Any unstubbed `fetch` to a host other than loopback is refused and fails the test, even if the code under test swallows the rejection.

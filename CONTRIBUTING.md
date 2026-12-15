@@ -2,6 +2,8 @@
 
 Thanks for helping improve substack-mcp. Issues and pull requests are welcome.
 
+Cloud development requires Node.js 22.19.0 or newer for Wrangler and Miniflare.
+
 ## Before you open a PR
 
 - `npm run lint` passes (this runs `tsc --noEmit -p tsconfig.lint.json` — the type

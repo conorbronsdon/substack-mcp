@@ -31,8 +31,8 @@ const description = "Opt-in, local only. Writes every subscriber of the selected
   + "(personal data), to ONE NEW CSV FILE ON THIS COMPUTER. Call only when the publication owner explicitly asked for a subscriber export in this "
   + "conversation and gave the purpose and an absolute local file path; never on your own initiative and never to answer a question that "
   + "search_subscribers or get_subscriber_count can answer. Reads Substack page by page (about one page of 50 per second, so large lists take "
-  + "minutes) and changes nothing on Substack. Returns counts, columns, the file path and per-column blank-cell counts only, never subscriber "
-  + "rows; do not open or read the file afterwards. Writes nothing if any page fails, the list changes during the read, the time or row limit "
+  + "minutes) and changes nothing on Substack. The summary includes counts, columns, the file path and purpose, never subscriber "
+  + "rows. Do not open or read the file afterwards. Writes nothing if any page fails, the list changes during the read, the time or row limit "
   + "is reached, or the call is cancelled. Completeness is best effort. Unavailable columns (names, photos, user IDs, per-subscriber opens or "
   + "clicks) are refused before any request.";
 

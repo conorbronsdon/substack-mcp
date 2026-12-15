@@ -380,7 +380,8 @@ subscribers export` writes every matching subscriber, including email addresses,
 to one CSV file on your computer. It supports the `search_subscribers` filters,
 column selection (including the `activity_rating` engagement column) and
 per-column blank counts. Each run needs `--confirm-subscriber-pii` and a
-`--purpose`. Output is a counts-only summary; rows are never printed. On local
+`--purpose`. The summary includes the file path, purpose, columns and counts.
+Subscriber rows stay in the CSV. On local
 stdio, also setting `SUBSTACK_SUBSCRIBER_EXPORT_TOOL=1` and a private `SUBSTACK_SUBSCRIBER_EXPORT_DIR` adds an
 `export_subscribers` tool with the same behavior. It is never offered over HTTP.
 See [subscriber export](docs/subscriber-export.md) for consent, file location

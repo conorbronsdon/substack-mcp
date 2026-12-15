@@ -21,7 +21,7 @@ run. Completeness is best effort (see *Pagination and consistency*). The design 
 
 | Question (#148) | Decision |
 | --- | --- |
-| Surface | The local CLI `substack-mcp subscribers export`, and (#249) the opt-in `export_subscribers` tool on a local stdio server only. Both share `src/subscriber-export-run.ts`. The tool returns the same counts-only summary as the CLI, so subscriber rows never enter an assistant's context, transcript or client-side logs. The HTTP transport never registers the tool: a networked server writing files on its host is a different trust model. |
+| Surface | The local CLI `substack-mcp subscribers export`, and (#249) the opt-in `export_subscribers` tool on a local stdio server only. Both share `src/subscriber-export-run.ts`. The tool returns the same export summary as the CLI, so subscriber rows never enter an assistant's context, transcript or client-side logs. The HTTP transport never registers the tool: a networked server writing files on its host is a different trust model. |
 | Explicit consent | Three independent gates: the environment flag, `--confirm-subscriber-pii` / `confirm_subscriber_pii: true` on every run, and a required purpose. The MCP tool needs a second operator flag. Missing any one stops before a request. An assistant can supply the per-call arguments, so the operator flags are the gates the assistant cannot bypass. |
 | Stated purpose | `--purpose` / `purpose` (1–200 printable characters) is echoed in the summary so the operator's own audit log records why the file exists. It is not written into the CSV. |
 | Projected fields | Default: `user_email_address`, `subscription_id`, `subscription_interval`, the same as `list_subscribers`. `--columns` / `columns` (#249) picks any subset of the `search_subscribers` projection in any order: those three, `activity_rating`, `created_at`, `revenue` and the four flags. `--include` groups stay as a shorthand. Names, photos and user IDs are never projected, even though the upstream rows contain them. |
@@ -170,7 +170,7 @@ The CSV guards spreadsheet formula injection: text cells starting with `=`, `+`,
 - Engine: `src/api/subscriber-export.ts` (`collectSubscriberExport`, column
   catalog, filter validation, CSV encoding), built on `SubscriberService.search`.
 - Shared run: `src/subscriber-export-run.ts` (destination preflight, atomic
-  write, counts-only summary and failure envelopes).
+  write, summary without subscriber rows and failure envelopes).
 - CLI: `src/subscriber-export-cli.ts`, routed from `substack-mcp subscribers export`.
 - MCP tool: `src/subscriber-export-tool.ts`, registered from `src/index.ts` on
   stdio only.

@@ -15,8 +15,8 @@ import { directoryChangedFailure, cleanPurpose, exportToFile, failure, preflight
 /**
  * Opt-in, local stdio only: registered when SUBSTACK_EXPERIMENTAL_SUBSCRIBER_EXPORT=1 and
  * SUBSTACK_SUBSCRIBER_EXPORT_TOOL=1 are both set and the transport is stdio. The HTTP transport never
- * registers it. Subscriber rows go to one local CSV file; the tool result, progress notifications and
- * agent-feedback call log carry counts, codes, the chosen path and the stated purpose only.
+ * registers it. Subscriber rows go to one local CSV file. The result includes the chosen path
+ * and purpose. Progress notifications and the agent-feedback call log omit both.
  */
 export const EXPORT_TOOL_NAME = "export_subscribers";
 

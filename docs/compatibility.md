@@ -66,8 +66,8 @@ preserved but cannot be inserted through this interface.
 [Audience reports](audience.md) return aggregate observations. An empty report
 does not imply zero activity. [Post rankings](analytics-rankings.md) keep the
 dashboard order. Clients should accept new metric names and distinguish missing
-values from zero. Reader research and subscriber export remain separate opt-ins
-for local stdio. Exported CSV files can contain email addresses.
+values from zero. Reader research and the subscriber export tool are separate
+opt-ins for local stdio. The export CLI requires the experimental export flag. Exported CSV files can contain email addresses.
 
 ## Supported boundaries
 

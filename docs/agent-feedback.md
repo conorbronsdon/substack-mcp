@@ -31,7 +31,8 @@ When enabled:
   results are never logged, but an agent can still put user content in an
   `intent`.
 
-When this setting is off, the default 40 tools retain their usual schemas.
+With feedback off, the default 40 tools have no `intent` field. Refresh the tool
+list and schemas after restarting with a different feedback setting.
 
 ## Read the feedback
 

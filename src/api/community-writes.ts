@@ -1,7 +1,5 @@
 import { z } from "zod";
-import { requestJson } from "./request.js";
-import { DEFAULT_BROWSER_USER_AGENT } from "./browser-user-agent.js";
-import { validateCredentials } from "../auth/validate-credentials.js";
+import { readerSession, type ReaderCredential } from "./reader-session.js";
 
 const id = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 const consent = {
@@ -17,7 +15,7 @@ export interface CommunityOptions {
   /** Experimental live-write gate. Dry runs need no credentials or network. */
   enabled?: boolean;
   /** Dedicated substack.com session. Never fall back to a publication cookie. */
-  reader?: { sessionToken: string; userId: string };
+  reader?: ReaderCredential;
   userAgent?: string;
   timeoutMs?: number;
 }
@@ -43,14 +41,10 @@ export class CommunityWrites {
   private readerId?: number;
   constructor(private options: CommunityOptions = {}) {
     if (options.reader) {
-      const validated = validateCredentials("https://substack.com", options.reader.sessionToken, options.reader.userId);
-      this.readerId = validated.userId;
       // Only substack.sid, only this exact origin, fixed paths, no caller headers.
-      const cookie = `substack.sid=${options.reader.sessionToken};`;
-      this.readerRequest = (path, init = {}) => requestJson(`https://substack.com${path}`, {
-        ...init, headers: { Cookie: cookie, "User-Agent": options.userAgent || DEFAULT_BROWSER_USER_AGENT,
-          Accept: "application/json", Referer: "https://substack.com/", ...(init.body ? { "Content-Type": "application/json" } : {}) },
-      }, options.timeoutMs);
+      const session = readerSession(options.reader, options.userAgent, options.timeoutMs);
+      this.readerId = session.userId;
+      this.readerRequest = (path, init) => session.request(path, init);
     }
   }
 

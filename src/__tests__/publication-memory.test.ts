@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
+import { chmodSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { SubstackClient } from "../api/client.js";
 import type { SubstackPost } from "../api/types.js";
-import { PublicationMemory, memoryFeatures } from "../publication-memory.js";
+import { MemoryError, PublicationMemory, memoryFeatures, toMemoryError } from "../publication-memory.js";
 import { archiveText } from "../archive-text.js";
 import { registerMemory } from "../memory-tools.js";
 import { createServer } from "../server.js";
@@ -76,7 +76,7 @@ it("separates keys, users and origins and rejects a changed publication ID", asy
     expect(new PublicationMemory(dir, other, both).history(42, 10).rows).toHaveLength(0);
   }
   publication.data.id++;
-  await expect(store.sync(page)).rejects.toThrow("Publication changed");
+  await expect(store.sync(page)).rejects.toMatchObject({ code: "publication_changed" });
   expect(store.history(42, 10).rows).toHaveLength(1);
 });
 
@@ -197,6 +197,92 @@ it("pages through a UTC date range, including ties and offset timestamps", async
   expect(() => store.search("coffee", 1, { ...range, published_from: "2026-02-01" })).toThrow();
   expect(() => store.search("coffee", 1, { published_from: "2026-02-30" })).toThrow();
   expect(client.getPublishedPosts).toHaveBeenCalledOnce();
+});
+
+it("names a same-millisecond sync collision and commits nothing from the losing call", async () => {
+  vi.useFakeTimers().setSystemTime(new Date("2026-01-01"));
+  const { pub } = fixture();
+  const store = new PublicationMemory(dir, pub, both);
+  // Both calls finish their reads before either opens the database, so they capture the same instant.
+  const results = await Promise.allSettled([store.sync(page), store.sync(page)]);
+  expect(results.map(r => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+  const rejected = results.find(r => r.status === "rejected") as PromiseRejectedResult;
+  expect(rejected.reason).toBeInstanceOf(MemoryError);
+  expect(rejected.reason).toMatchObject({ code: "concurrent_sync" });
+  expect(store.history(42, 10).rows).toHaveLength(1);
+  expect(store.search("coffee", 5).coverage).toMatchObject({ posts: 1 });
+});
+
+it("refuses to overwrite a newer committed sync with a distinct code", async () => {
+  vi.useFakeTimers().setSystemTime(new Date("2026-01-02"));
+  const { pub } = fixture();
+  const store = new PublicationMemory(dir, pub, both);
+  await store.sync(page);
+  vi.setSystemTime(new Date("2026-01-01"));
+  await expect(store.sync(page)).rejects.toMatchObject({ code: "newer_sync_committed" });
+  expect(store.history(42, 10).rows).toHaveLength(1);
+});
+
+it("records an oversized or over-nested body as unavailable without dropping the rest of its page", async () => {
+  const { pub, client, post, feed } = fixture();
+  feed.posts = [post, { ...post, id: 43 }, { ...post, id: 44 }];
+  const bodies: Record<number, string> = {
+    42: "<p>grinders</p>", 43: "<p>" + "oversizedword ".repeat(150_000) + "</p>", 44: "<div>".repeat(205) + "deepword",
+  };
+  vi.mocked(client.getPost).mockImplementation(async id => ({ ...post, id, body_html: bodies[id] }));
+  const store = new PublicationMemory(dir, pub, both);
+  expect(await store.sync({ ...page, include_bodies: true })).toMatchObject({ indexed: 3, bodies_indexed: 1, snapshots: 3 });
+  expect(store.search("grinders", 5).rows.map(r => r.post_id)).toEqual([42]);
+  expect(store.search("oversizedword", 5).rows).toEqual([]);
+  expect(store.search("deepword", 5).rows).toEqual([]);
+  const all = store.search("coffee", 5);
+  expect(all).toMatchObject({ total_matches: 3, coverage: { posts: 3, bodies: 1 } });
+  expect(all.rows.filter(r => r.body_captured === null).map(r => r.post_id).sort()).toEqual([43, 44]);
+  expect(client.getPost).toHaveBeenCalledTimes(3);
+});
+
+it("classifies raw SQLite failures without echoing their detail", () => {
+  expect(toMemoryError(new Error("no such module: fts5"))?.code).toBe("fts5_unavailable");
+  expect(toMemoryError(new Error("database is locked"))?.code).toBe("concurrent_sync");
+  expect(toMemoryError(new MemoryError("storage_not_private"))?.code).toBe("storage_not_private");
+  expect(toMemoryError(new Error("example unrelated failure"))).toBeUndefined();
+  expect(toMemoryError("database is locked")).toBeUndefined();
+  expect(toMemoryError(new Error("no such module: fts5"))?.message).not.toContain("no such module");
+});
+
+it.skipIf(process.platform === "win32")("names storage that other users can read", async () => {
+  const { pub } = fixture();
+  chmodSync(dir, 0o755);
+  await expect(new PublicationMemory(dir, pub, both).sync(page)).rejects.toMatchObject({ code: "storage_not_private" });
+  expect(readdirSync(dir)).toEqual([]);
+});
+
+it("returns stable JSON codes from the tools without leaking upstream or filesystem detail", async () => {
+  const { pub, client, publication } = fixture();
+  const server = createServer([pub]);
+  registerMemory(server, [pub], both, dir);
+  const [ct, st] = InMemoryTransport.createLinkedPair();
+  const mcp = new Client({ name: "example-memory", version: "1" });
+  await Promise.all([mcp.connect(ct), server.connect(st)]);
+  const failureOf = async (args: Record<string, unknown> = {}) => {
+    const reply = await mcp.callTool({ name: "sync_publication", arguments: args });
+    expect(reply.isError).toBe(true);
+    const text = (reply.content as { type: string; text: string }[])[0].text;
+    expect(text).not.toContain(dir);
+    expect(text).not.toContain("example upstream detail");
+    return JSON.parse(text) as { code: string; message: string };
+  };
+  try {
+    expect((await mcp.callTool({ name: "sync_publication", arguments: {} })).isError).toBeFalsy();
+    publication.data.id++;
+    expect(await failureOf()).toMatchObject({ code: "publication_changed" });
+    publication.data.id--;
+    vi.mocked(client.getPublishedPosts).mockRejectedValueOnce(new Error("example upstream detail"));
+    expect(await failureOf()).toMatchObject({ code: "sync_failed" });
+    expect(await failureOf({ include_bodies: true, limit: 11 })).toMatchObject({ code: "invalid_input" });
+    const history = await mcp.callTool({ name: "get_post_history", arguments: { post_id: 42 } });
+    expect(history.structuredContent).toMatchObject({ rows: [{ post_id: 42 }] });
+  } finally { await mcp.close(); await server.close(); }
 });
 
 it("excludes body matches and excerpts in metadata-only searches", async () => {

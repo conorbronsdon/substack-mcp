@@ -19,6 +19,7 @@ import { searchPosts } from "./search.js";
 import { getPublication } from "./publication.js";
 import { updateDraftTags, type DraftTagsInput } from "./draft-tags.js";
 import { listPublicationTags, getPostTags } from "./tags.js";
+import { audienceReport } from "./audience.js";
 import { rankPosts } from "./rankings.js";
 import { getPublicationStats, getGrowthSources } from "./publication-analytics.js";
 import { listIncomingRecommendations, listOutgoingRecommendations, listOutgoingRecommendationStats, PublicationIdentityUnavailableError } from "./recommendations.js";
@@ -202,6 +203,10 @@ export class SubstackClient {
 
   publicationStats(input: Parameters<typeof getPublicationStats>[0]) {
     return getPublicationStats(input, path => this.request(`${this.publicationUrl}${path}`));
+  }
+
+  audienceReport(input: Parameters<typeof audienceReport>[0]) {
+    return audienceReport(input, path => this.request(`${this.publicationUrl}${path}`));
   }
 
   growthSources(input: Parameters<typeof getGrowthSources>[0]) {

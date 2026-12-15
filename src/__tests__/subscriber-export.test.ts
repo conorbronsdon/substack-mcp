@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runSubscriberExport } from "../subscriber-export-cli.js";
 import { csvCell, SUBSCRIBER_EXPORT_FLAG, type ExportDeps } from "../api/subscriber-export.js";
+import { exportToFile } from "../subscriber-export-run.js";
+import { SubstackClient } from "../api/client.js";
 import type { PublicationCredentials } from "../auth/resolve-publications.js";
 import recorded from "./fixtures/subscriber-export-pages.json" with { type: "json" };
 
@@ -56,8 +58,16 @@ describe("subscriber export gate", () => {
     ["no output", () => ["--purpose", "x", "--confirm-subscriber-pii"]],
     ["stdout output", () => ["--output", "-", "--purpose", "x", "--confirm-subscriber-pii"]],
     ["unknown include", (p: string) => [...base(p), "--include", "names"]],
-    ["unknown option", (p: string) => [...base(p), "--search", "x"]],
+    ["unknown option", (p: string) => [...base(p), "--segment", "x"]],
     ["row cap above hard limit", (p: string) => [...base(p), "--max-rows", "100001"]],
+    ["both --columns and --include", (p: string) => [...base(p), "--columns", "user_email_address", "--include", "flags"]],
+    ["an unknown column", (p: string) => [...base(p), "--columns", "user_email_address,favorite_color"]],
+    ["a duplicate column", (p: string) => [...base(p), "--columns", "user_email_address,user_email_address"]],
+    ["an activity rating above 5", (p: string) => [...base(p), "--activity-min", "6"]],
+    ["an inverted activity range", (p: string) => [...base(p), "--activity-min", "4", "--activity-max", "2"]],
+    ["an impossible date", (p: string) => [...base(p), "--created-before", "2026-02-30"]],
+    ["an inverted date range", (p: string) => [...base(p), "--created-on-or-after", "2026-06-01", "--created-before", "2026-01-01"]],
+    ["a blank search", (p: string) => [...base(p), "--search", "   "]],
   ])("rejects %s before any request", async (_name, args) => {
     const fetch = replay(), output = io(), dir = await scratch();
     expect(await run(args(join(dir, "out.csv")), output)).toBe(2);
@@ -194,12 +204,111 @@ describe("subscriber export", () => {
   });
 });
 
+describe("subscriber export filters and columns", () => {
+  it("forwards every search filter, picks columns in the requested order and never echoes the search term", async () => {
+    const fetch = replay(), output = io(), dir = await scratch(), path = join(dir, "out.csv");
+    const args = [...base(path), "--types", "free,paid", "--activity-min", "0", "--activity-max", "5", "--created-on-or-after", "2026-01-01",
+      "--created-before", "2026-12-01", "--search", "example-ada@example.org", "--columns", "activity_rating,user_email_address,created_at"];
+    expect(await run(args, output)).toBe(0);
+    for (const call of fetch.mock.calls) {
+      expect(JSON.parse(String(call[1]!.body)).filters).toEqual({
+        order_by: "subscription_created_at", subscription_type_in: ["free", "paid"], activity_rating_gte: 0, activity_rating_lte: 5,
+        subscription_created_at_gte: "2026-01-01", subscription_created_at_is_on_or_before: "2026-12-01", search: "example-ada@example.org",
+      });
+    }
+    const lines = (await readFile(path, "utf8")).trimEnd().split("\r\n");
+    expect(lines[0]).toBe("activity_rating,user_email_address,created_at");
+    expect(lines[1]).toBe("0,example-ada@example.org,2026-01-15T12:00:00.123456789+00:00");
+    const summary = JSON.parse(output.out.mock.calls[0][0]);
+    expect(summary.columns).toEqual(["activity_rating", "user_email_address", "created_at"]);
+    expect(summary.filters).toMatchObject({ subscription_types: ["free", "paid"], activity_rating_min: 0, search: "redacted" });
+    expect(summary.verification).toEqual({ overlap_checks: 2, total_matching_stable: true, duplicate_ids: 0, rows_equal_total: true });
+    for (const email of emails) expect(printed(output)).not.toContain(email);
+  });
+  it("can leave the email column out while still verifying rows by subscription ID", async () => {
+    replay();
+    const dir = await scratch(), path = join(dir, "out.csv");
+    expect(await run([...base(path), "--columns", "subscription_id,subscription_interval"])).toBe(0);
+    const csv = await readFile(path, "utf8");
+    expect(csv.split("\r\n")[0]).toBe("subscription_id,subscription_interval");
+    expect(csv).not.toContain("@");
+  });
+  it("refuses known-but-unavailable columns with a reason before any request", async () => {
+    const fetch = replay(), output = io(), dir = await scratch();
+    expect(await run([...base(join(dir, "out.csv")), "--columns", "user_email_address,open_rate,name"], output)).toBe(2);
+    expect(JSON.parse(output.error.mock.calls[0][0])).toMatchObject({
+      ok: false, code: "column_unavailable", file_written: false, unknown_columns: [],
+      unavailable_columns: [{ column: "open_rate", reason: "not_in_verified_source" }, { column: "name", reason: "excluded_by_policy" }],
+    });
+    expect(fetch).not.toHaveBeenCalled(); expect(await readdir(dir)).toEqual([]);
+  });
+  it("names unknown columns only when they look like column identifiers", async () => {
+    const output = io(), dir = await scratch();
+    replay();
+    expect(await run([...base(join(dir, "out.csv")), "--columns", "user_email_address,favorite_color,example-ada@example.org"], output)).toBe(2);
+    expect(JSON.parse(output.error.mock.calls[0][0])).toMatchObject({ code: "invalid_arguments", unknown_columns: ["favorite_color", "<invalid>"] });
+    expect(printed(output)).not.toContain("example-ada@example.org");
+  });
+  it("counts blank cells per column so a missing value is distinguishable from an unavailable column", async () => {
+    const list = all.map(row => row.subscription_id === 1002 ? { ...row, activity_rating: null } : row);
+    replay(undefined, list);
+    const output = io(), dir = await scratch(), path = join(dir, "out.csv");
+    expect(await run([...base(path), "--columns", "user_email_address,activity_rating,revenue"], output)).toBe(0);
+    expect((await readFile(path, "utf8")).split("\r\n")[2]).toBe("example-ben@example.org,,0");
+    expect(JSON.parse(output.out.mock.calls[0][0]).null_cells).toEqual({ activity_rating: 1, revenue: 0 });
+  });
+  it("lists available and unavailable columns offline, without the flag or credentials", async () => {
+    const fetch = replay(), output = io(), load = vi.fn();
+    expect(await runSubscriberExport(["--list-columns"], load, output, {}, deps())).toBe(0);
+    const catalog = JSON.parse(output.out.mock.calls[0][0]);
+    expect(catalog.default).toEqual(["user_email_address", "subscription_id", "subscription_interval"]);
+    expect(catalog.available.map((c: { column: string }) => c.column)).toContain("activity_rating");
+    expect(catalog.unavailable).toContainEqual({ column: "open_rate", reason: "not_in_verified_source" });
+    expect(fetch).not.toHaveBeenCalled(); expect(load).not.toHaveBeenCalled();
+  });
+  it("reports a step-up requirement distinctly and does not retry it", async () => {
+    const fetch = replay(() => Response.json({ error: "For your security, please sign out and sign back in to do this.", type: "reauthentication_required" }, { status: 403 }));
+    const output = io(), dir = await scratch();
+    expect(await run(base(join(dir, "out.csv")), output)).toBe(1);
+    const envelope = JSON.parse(output.error.mock.calls[0][0]);
+    expect(envelope).toMatchObject({ ok: false, code: "reauthentication_required", status: 403, pages_read: 0, file_written: false });
+    expect(envelope.message).toContain("login --subscriber-access");
+    expect(fetch).toHaveBeenCalledTimes(1); expect(await readdir(dir)).toEqual([]);
+  });
+});
+
+describe("subscriber export cancellation", () => {
+  const plan = (output: string) => ({ output, purpose: "Backup", force: false, filters: {}, columns: ["user_email_address" as const], maxRows: 100, maxMinutes: 5 });
+  const client = () => new SubstackClient(credentials.publicationUrl, credentials.sessionToken, credentials.userId);
+
+  it("aborts the in-flight page and writes nothing when the caller cancels", async () => {
+    const fetch = replay(call => call === 1 ? new Promise<Response>(() => {}) as never : undefined);
+    const dir = await scratch(), controller = new AbortController(), substack = client();
+    const progress: unknown[] = [];
+    const outcome = exportToFile(plan(join(dir, "out.csv")), "example", (input, request) => substack.subscribers.search(input, request), deps(),
+      { signal: controller.signal, onPage: p => progress.push(p) });
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    controller.abort();
+    expect(await outcome).toMatchObject({ ok: false, code: "cancelled", pages_read: 1, file_written: false });
+    expect((fetch.mock.calls[1][1]!.signal as AbortSignal).aborted).toBe(true);
+    expect(progress).toEqual([{ pages: 1, rows: 3, total_matching: 7 }]);
+    expect(await readdir(dir)).toEqual([]);
+  });
+  it("makes no request when already cancelled", async () => {
+    const fetch = replay(), dir = await scratch(), controller = new AbortController(), substack = client();
+    controller.abort();
+    expect(await exportToFile(plan(join(dir, "out.csv")), "example", (input, request) => substack.subscribers.search(input, request), deps(), { signal: controller.signal }))
+      .toMatchObject({ ok: false, code: "cancelled", pages_read: 0, file_written: false });
+    expect(fetch).not.toHaveBeenCalled(); expect(await readdir(dir)).toEqual([]);
+  });
+});
+
 describe("permission wording", () => {
   it("qualifies owner-only as POSIX-only wherever the export is described", async () => {
     const changelog = await readFile(new URL("../../CHANGELOG.md", import.meta.url), "utf8");
     const entry = changelog.slice(changelog.indexOf("`subscribers export`"), changelog.indexOf("docs/subscriber-export-design.md"));
     expect(entry).toMatch(/owner-only \(`0600`\) on POSIX; on Windows it inherits/);
-    for (const doc of ["../../PRIVACY.md", "../../docs/subscriber-export-design.md"]) {
+    for (const doc of ["../../PRIVACY.md", "../../docs/subscriber-export-design.md", "../../docs/subscriber-export.md"]) {
       const text = await readFile(new URL(doc, import.meta.url), "utf8");
       for (const match of text.matchAll(/owner-only/g)) expect(text.slice(match.index - 80, match.index + 80)).toMatch(/POSIX/);
     }
@@ -207,7 +316,8 @@ describe("permission wording", () => {
 });
 
 describe("csv cells", () => {
-  it.each([["=SUM(A1)", "'=SUM(A1)"], ["+1", "'+1"], ["-x", "'-x"], ["@x", "'@x"], ["a,b", "\"a,b\""], ["say \"hi\"", "\"say \"\"hi\"\"\""], [null, ""], [-5, "-5"], [false, "false"]])("encodes %j", (value, expected) => {
+  it.each([["=SUM(A1)", "'=SUM(A1)"], ["+1", "'+1"], ["-x", "'-x"], ["@x", "'@x"], ["a,b", "\"a,b\""], ["say \"hi\"", "\"say \"\"hi\"\"\""], [null, ""], [-5, "-5"], [false, "false"],
+    [" =1+1", "' =1+1"], ["\t1", "'\t1"], ["\n=x", "\"'\n=x\""], ["a\nb", "\"a\nb\""], ["2026-01-15T12:00:00+00:00", "2026-01-15T12:00:00+00:00"]])("encodes %j", (value, expected) => {
     expect(csvCell(value)).toBe(expected);
   });
 });

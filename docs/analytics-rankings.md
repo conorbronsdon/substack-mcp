@@ -9,7 +9,7 @@ statistics. It is a single read and never changes anything.
 
 | Input | Values | Default |
 | --- | --- | --- |
-| `metric` | `views`, `opened`, `sent`, `open_rate`, `click_through_rate`, `signups`, `subscribes`, `estimated_value`, `post_date`, restacks, likes, shares, subscribers_finished_post, clicks, engagement_rate, signups_within_1_day, delivered, opens, unique_engagements | `views` |
+| `metric` | `views`, `opened`, `sent`, `open_rate`, `click_through_rate`, `signups`, `subscribes`, `estimated_value`, `post_date`, `restacks`, `likes`, `shares`, `subscribers_finished_post`, `clicks`, `engagement_rate`, `signups_within_1_day`, `delivered`, `opens`, `unique_engagements` | `views` |
 | `direction` | `desc`, `asc` | `desc` |
 | `limit` | 1–20 | 10 |
 | `offset` | 0 or more | 0 |
@@ -26,9 +26,13 @@ sizes above 20.
 On December 14, 2026, a read-only check found distinct numeric values in both
 sort directions for the ten additional keys from restacks through unique
 engagements. A request for 21 rows still returned HTTP 400. Each page also
-projects delivery failures, free trials, upgrades, churn, video views and
+projects the dashboard counts for queued and dropped emails, complaints,
+free trials, upgrades, unsubscribes within one day, video views and
 minutes, and podcast downloads at 7, 30 and 90 days when available.
-For example, rank by views and compare downloads_day30 within those same
+The metrics object now has 39 fields. Clients should accept new metric names
+in both the row and the lists of absent or unreported metrics.
+
+For example, rank by views and compare `downloads_day30` within those same
 20 posts. This does not establish a global download ranking. Never treat
 absent metrics as zero.
 

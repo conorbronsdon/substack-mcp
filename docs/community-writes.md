@@ -81,9 +81,11 @@ and deadlines, and there are no retries. `SUBSTACK_USER_AGENT` and
 `SUBSTACK_REQUEST_TIMEOUT_MS` also apply to the reader client.
 
 The reader session is an account credential, **not a low-privilege/read-only
-credential**. It can carry broader authority outside these tools. This change
-adds no reader login/profile storage, subscriptions list or inbox functionality
-from #147. Existing publication profiles are never looked up for reader auth.
+credential**. It can carry broader authority outside these tools. There is no
+reader login or profile storage. The same credential also powers the opt-in,
+read-only [reader research](reader-research.md) tools when
+`SUBSTACK_READER_RESEARCH=1`; enabling one does not enable the other.
+Existing publication profiles are never looked up for reader auth.
 Remove the reader variables and restart the server to remove this feature's
 access. Revoke the session through Substack to invalidate the cookie upstream;
 local environment removal alone does not revoke it. The code does not refresh

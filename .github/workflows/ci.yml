@@ -43,6 +43,8 @@ jobs:
       - run: npm run lint
       - run: npm run test:compatibility
       - run: npm run test:package
+      - name: Verify the offline editorial tour
+        run: npm run demo:editorial -- --show-prompt
       - run: npm test
       - run: npm run lint:cloud
         if: matrix.os == 'ubuntu-latest' && matrix.node-version == 22

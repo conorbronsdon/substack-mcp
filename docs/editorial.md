@@ -14,8 +14,11 @@ the default server, voice alone, editor alone, archive with history, and
 all features together. It needs no account and sends nothing to a model.
 Add `-- --show-prompt` to see the supplied-material calendar instructions.
 
-The [example guide](https://github.com/conorbronsdon/substack-mcp/tree/main/examples/editorial)
-also includes a post with an intentional placeholder and a sample Note.
+Open `examples/editorial/index.html` from your checkout in a browser.
+The [HTML guide](https://github.com/conorbronsdon/substack-mcp/blob/main/examples/editorial/index.html)
+walks you through finding a placeholder in a sample post, previewing a Note
+locally and selecting a voice profile. GitHub displays the HTML source.
+Run the commands from the repository root.
 
 ## Bring your own voice
 

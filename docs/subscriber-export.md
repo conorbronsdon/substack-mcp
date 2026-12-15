@@ -72,7 +72,7 @@ SUBSTACK_EXPERIMENTAL_SUBSCRIBER_EXPORT=1 substack-mcp subscribers export \
 | `--max-minutes 1-120` | Default 30. Time budget for the whole run |
 | `--force` | Replace an existing file at `--output` |
 | `--publication <key>` | Required when several publications are configured |
-| `--list-columns` | Print the column catalog offline (no flag or credentials needed) |
+| `--list-columns` | Use alone to print the column catalog offline (no flag or credentials needed) |
 
 Filters behave exactly like `search_subscribers` ([subscriber contract](subscribers.md#segmentation)),
 including the checks that fail a run as `filter_not_honored` when returned rows
@@ -172,7 +172,7 @@ echoed in `unknown_columns` only if they look like column identifiers.
   published atomically only after every page has been read and verified. The
   only failure that can leave a file is `write_failed`, and it reports
   `file_written`. If cleanup fails, a temporary file can remain in the output folder. Check for it.
-- Missing parent folders of the output path are created.
+- The CLI creates missing parent folders. MCP requires an existing configured folder.
 
 ## Opening the file in a spreadsheet
 
@@ -230,6 +230,8 @@ contains subscriber values or upstream error text. Upstream text can echo reques
 | `inconsistent_snapshot` | The list changed during the read | Run again during a quiet period |
 | `filter_rejected` / `filter_not_honored` / `invalid_subscriber_response` | Substack refused the filters or answered outside the contract | Simplify filters; report persistent cases |
 | `export_in_progress` | Another MCP export is running in this server | Wait for it |
+| `directory_changed` | MCP directory check failed before a page or write | Check the original folder for temporary files and verify access before restarting |
+| `unknown` | Unexpected failure | Check configuration before retrying |
 | `write_failed` | Writing or cleaning up the CSV failed | Check `file_written` and the folder for a temporary file |
 
 Retries only cover reads (429, 5xx, timeouts) and follow the budgets above. An

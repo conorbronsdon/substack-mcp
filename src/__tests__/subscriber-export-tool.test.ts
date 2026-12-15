@@ -102,7 +102,7 @@ describe("export_subscribers is opt-in and stdio-only", () => {
       expect(result.isError).toBe(true);
       expect(JSON.parse(text(result))).toMatchObject({ code: "directory_changed", file_written: false });
       if (when === "before") expect(fetch).not.toHaveBeenCalled();
-      else expect(fetch).toHaveBeenCalled();
+      else expect(fetch).toHaveBeenCalledTimes(1);
       expect(await readdir(dir)).toEqual([]);
     } finally { await c.close(); }
   });
@@ -176,7 +176,7 @@ describe("export_subscribers", () => {
     } finally { await c.close(); }
   });
 
-  it("requires a configured directory and rejects destinations outside it before reads", async () => {
+  it("rejects destinations outside the configured directory before reads", async () => {
     const dir = await scratch();
     const other = await scratch();
     const fetch = replay();
@@ -186,6 +186,8 @@ describe("export_subscribers", () => {
         output: join(dir, "out.csv"), purpose, confirm_subscriber_pii: true } });
       expect(result.isError).toBe(true);
       expect(fetch).not.toHaveBeenCalled();
+      expect(JSON.parse(text(result))).toMatchObject({ code: "invalid_arguments", file_written: false });
+      expect(await readdir(dir)).toEqual([]);
       expect(await readdir(other)).toEqual([]);
     } finally { await c.close(); }
   });

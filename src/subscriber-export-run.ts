@@ -83,11 +83,14 @@ export async function exportToFile(plan: ExportPlan, publication: string, search
   hooks: { directoryUnchanged?: () => boolean; signal?: AbortSignal; onPage?: (progress: ExportProgress) => void } = {}): Promise<{ ok: true; summary: ExportSummary } | ExportFailure> {
   const startedAt = new Date(deps.now()).toISOString();
   try {
-    const result = await collectSubscriberExport(search, { filters: plan.filters, include: includeFor(plan.columns), ...hooks },
+    const beforeRequest = () => {
+      if (hooks.directoryUnchanged && !hooks.directoryUnchanged()) throw new DirectoryChanged();
+    };
+    const result = await collectSubscriberExport(search, { filters: plan.filters, include: includeFor(plan.columns), signal: hooks.signal, onPage: hooks.onPage, beforeRequest },
       { ...DEFAULT_EXPORT_BUDGET, maxRows: plan.maxRows, maxDurationMs: plan.maxMinutes * 60_000 }, deps);
     const csv = toCsv(result.rows, plan.columns);
     const stillWanted = () => {
-      if (hooks.directoryUnchanged && !hooks.directoryUnchanged()) throw new DirectoryChanged();
+      beforeRequest();
       if (hooks.signal?.aborted) throw new SubscriberExportError("cancelled", result.pages, result.rows.length);
       if (deps.now() > result.deadline_at) throw new SubscriberExportError("deadline_exceeded", result.pages, result.rows.length);
     };
@@ -108,6 +111,7 @@ export async function exportToFile(plan: ExportPlan, publication: string, search
       started_at: startedAt, finished_at: new Date(deps.now()).toISOString(), note: EXPORT_NOTE,
     } };
   } catch (error) {
+    if (error instanceof DirectoryChanged) return directoryChangedFailure();
     if (error instanceof SubscriberExportError) {
       return failure(error.code, 1, `${error.message} No file was written.`, { pages_read: error.pagesRead, ...(error.status ? { status: error.status } : {}) });
     }

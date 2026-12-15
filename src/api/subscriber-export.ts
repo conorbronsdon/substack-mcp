@@ -133,6 +133,7 @@ export type ExportRow = SearchResult["subscribers"][number];
 export interface ExportDeps { sleep: (ms: number, signal?: AbortSignal) => Promise<void>; now: () => number; pageSize?: number }
 export interface ExportProgress { pages: number; rows: number; total_matching: number }
 export interface ExportOptions {
+  beforeRequest?: () => void;
   filters?: ExportFilters;
   include: ExportInclude[];
   /** Aborts an in-flight request or wait; the run then fails as `cancelled` and returns nothing. */
@@ -205,6 +206,7 @@ export async function collectSubscriberExport(
   };
   while (true) {
     if (options.signal?.aborted) throw cancelled();
+    options.beforeRequest?.();
     const remaining = budget.maxDurationMs - (deps.now() - started);
     if (remaining <= 0) throw fail("deadline_exceeded");
     let page: SearchResult;

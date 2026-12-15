@@ -131,6 +131,7 @@ memory.
 | `export_in_progress` | Another MCP export is running in this server | 2 |
 | `inconsistent_snapshot` | A detected list change during the read | 1 |
 | `filter_rejected` / `filter_not_honored` / `invalid_subscriber_response` | Upstream contract violation | 1 |
+| `directory_changed` | MCP directory check failed before a page or write. Verify permissions and restart the server. | 1 |
 | `write_failed` | Writing or cleaning up the CSV failed; see `file_written` | 1 |
 | `unknown` | Anything else | 1 |
 

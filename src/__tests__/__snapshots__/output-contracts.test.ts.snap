@@ -6231,6 +6231,16 @@ exports[`stable output contracts > classifies any public schema drift as potenti
             "subscribes",
             "estimated_value",
             "post_date",
+            "restacks",
+            "likes",
+            "shares",
+            "subscribers_finished_post",
+            "clicks",
+            "engagement_rate",
+            "signups_within_1_day",
+            "delivered",
+            "opens",
+            "unique_engagements",
           ],
           "type": "string",
         },
@@ -6285,6 +6295,16 @@ exports[`stable output contracts > classifies any public schema drift as potenti
             "subscribes",
             "estimated_value",
             "post_date",
+            "restacks",
+            "likes",
+            "shares",
+            "subscribers_finished_post",
+            "clicks",
+            "engagement_rate",
+            "signups_within_1_day",
+            "delivered",
+            "opens",
+            "unique_engagements",
           ],
           "type": "string",
         },
@@ -6338,6 +6358,31 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                     "likes",
                     "comments",
                     "restacks",
+                    "shares",
+                    "subscribers_finished_post",
+                    "clicks",
+                    "engagement_rate",
+                    "signups_within_1_day",
+                    "opens",
+                    "unique_engagements",
+                    "queued",
+                    "dropped",
+                    "complaints",
+                    "founding_subscribes",
+                    "annual_subscribes",
+                    "monthly_subscribes",
+                    "free_trials",
+                    "free_to_paid_upgrades",
+                    "subscriptions_within_1_day",
+                    "unsubscribes_within_1_day",
+                    "video_views",
+                    "video_minutes_watched",
+                    "downloads",
+                    "downloads_day7",
+                    "downloads_day30",
+                    "downloads_day90",
+                    "podcast_preview_downloads",
+                    "podcast_preview_downloads_day30",
                   ],
                   "type": "string",
                 },
@@ -6346,6 +6391,12 @@ exports[`stable output contracts > classifies any public schema drift as potenti
               "metrics": {
                 "additionalProperties": false,
                 "properties": {
+                  "annual_subscribes": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
                   "click_through_rate": {
                     "type": [
                       "number",
@@ -6358,7 +6409,19 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                       "null",
                     ],
                   },
+                  "clicks": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
                   "comments": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "complaints": {
                     "type": [
                       "number",
                       "null",
@@ -6370,13 +6433,73 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                       "null",
                     ],
                   },
+                  "downloads": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "downloads_day30": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "downloads_day7": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "downloads_day90": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "dropped": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "engagement_rate": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
                   "estimated_value": {
                     "type": [
                       "number",
                       "null",
                     ],
                   },
+                  "founding_subscribes": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "free_to_paid_upgrades": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "free_trials": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
                   "likes": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "monthly_subscribes": {
                     "type": [
                       "number",
                       "null",
@@ -6394,6 +6517,30 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                       "null",
                     ],
                   },
+                  "opens": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "podcast_preview_downloads": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "podcast_preview_downloads_day30": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "queued": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
                   "restacks": {
                     "type": [
                       "number",
@@ -6406,7 +6553,25 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                       "null",
                     ],
                   },
+                  "shares": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
                   "signups": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "signups_within_1_day": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "subscribers_finished_post": {
                     "type": [
                       "number",
                       "null",
@@ -6418,7 +6583,37 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                       "null",
                     ],
                   },
+                  "subscriptions_within_1_day": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "unique_engagements": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
                   "unsubscribes": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "unsubscribes_within_1_day": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "video_minutes_watched": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "video_views": {
                     "type": [
                       "number",
                       "null",
@@ -6446,6 +6641,31 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                   "likes",
                   "comments",
                   "restacks",
+                  "shares",
+                  "subscribers_finished_post",
+                  "clicks",
+                  "engagement_rate",
+                  "signups_within_1_day",
+                  "opens",
+                  "unique_engagements",
+                  "queued",
+                  "dropped",
+                  "complaints",
+                  "founding_subscribes",
+                  "annual_subscribes",
+                  "monthly_subscribes",
+                  "free_trials",
+                  "free_to_paid_upgrades",
+                  "subscriptions_within_1_day",
+                  "unsubscribes_within_1_day",
+                  "video_views",
+                  "video_minutes_watched",
+                  "downloads",
+                  "downloads_day7",
+                  "downloads_day30",
+                  "downloads_day90",
+                  "podcast_preview_downloads",
+                  "podcast_preview_downloads_day30",
                 ],
                 "type": "object",
               },
@@ -13797,6 +14017,16 @@ exports[`stable output contracts > classifies any public schema drift as potenti
             "subscribes",
             "estimated_value",
             "post_date",
+            "restacks",
+            "likes",
+            "shares",
+            "subscribers_finished_post",
+            "clicks",
+            "engagement_rate",
+            "signups_within_1_day",
+            "delivered",
+            "opens",
+            "unique_engagements",
           ],
           "type": "string",
         },
@@ -13840,6 +14070,16 @@ exports[`stable output contracts > classifies any public schema drift as potenti
             "subscribes",
             "estimated_value",
             "post_date",
+            "restacks",
+            "likes",
+            "shares",
+            "subscribers_finished_post",
+            "clicks",
+            "engagement_rate",
+            "signups_within_1_day",
+            "delivered",
+            "opens",
+            "unique_engagements",
           ],
           "type": "string",
         },
@@ -13893,6 +14133,31 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                     "likes",
                     "comments",
                     "restacks",
+                    "shares",
+                    "subscribers_finished_post",
+                    "clicks",
+                    "engagement_rate",
+                    "signups_within_1_day",
+                    "opens",
+                    "unique_engagements",
+                    "queued",
+                    "dropped",
+                    "complaints",
+                    "founding_subscribes",
+                    "annual_subscribes",
+                    "monthly_subscribes",
+                    "free_trials",
+                    "free_to_paid_upgrades",
+                    "subscriptions_within_1_day",
+                    "unsubscribes_within_1_day",
+                    "video_views",
+                    "video_minutes_watched",
+                    "downloads",
+                    "downloads_day7",
+                    "downloads_day30",
+                    "downloads_day90",
+                    "podcast_preview_downloads",
+                    "podcast_preview_downloads_day30",
                   ],
                   "type": "string",
                 },
@@ -13901,6 +14166,12 @@ exports[`stable output contracts > classifies any public schema drift as potenti
               "metrics": {
                 "additionalProperties": false,
                 "properties": {
+                  "annual_subscribes": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
                   "click_through_rate": {
                     "type": [
                       "number",
@@ -13913,7 +14184,19 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                       "null",
                     ],
                   },
+                  "clicks": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
                   "comments": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "complaints": {
                     "type": [
                       "number",
                       "null",
@@ -13925,13 +14208,73 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                       "null",
                     ],
                   },
+                  "downloads": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "downloads_day30": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "downloads_day7": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "downloads_day90": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "dropped": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "engagement_rate": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
                   "estimated_value": {
                     "type": [
                       "number",
                       "null",
                     ],
                   },
+                  "founding_subscribes": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "free_to_paid_upgrades": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "free_trials": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
                   "likes": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "monthly_subscribes": {
                     "type": [
                       "number",
                       "null",
@@ -13949,6 +14292,30 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                       "null",
                     ],
                   },
+                  "opens": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "podcast_preview_downloads": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "podcast_preview_downloads_day30": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "queued": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
                   "restacks": {
                     "type": [
                       "number",
@@ -13961,7 +14328,25 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                       "null",
                     ],
                   },
+                  "shares": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
                   "signups": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "signups_within_1_day": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "subscribers_finished_post": {
                     "type": [
                       "number",
                       "null",
@@ -13973,7 +14358,37 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                       "null",
                     ],
                   },
+                  "subscriptions_within_1_day": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "unique_engagements": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
                   "unsubscribes": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "unsubscribes_within_1_day": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "video_minutes_watched": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "video_views": {
                     "type": [
                       "number",
                       "null",
@@ -14001,6 +14416,31 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                   "likes",
                   "comments",
                   "restacks",
+                  "shares",
+                  "subscribers_finished_post",
+                  "clicks",
+                  "engagement_rate",
+                  "signups_within_1_day",
+                  "opens",
+                  "unique_engagements",
+                  "queued",
+                  "dropped",
+                  "complaints",
+                  "founding_subscribes",
+                  "annual_subscribes",
+                  "monthly_subscribes",
+                  "free_trials",
+                  "free_to_paid_upgrades",
+                  "subscriptions_within_1_day",
+                  "unsubscribes_within_1_day",
+                  "video_views",
+                  "video_minutes_watched",
+                  "downloads",
+                  "downloads_day7",
+                  "downloads_day30",
+                  "downloads_day90",
+                  "podcast_preview_downloads",
+                  "podcast_preview_downloads_day30",
                 ],
                 "type": "object",
               },

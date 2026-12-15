@@ -19,6 +19,11 @@ function fixture(publicationCookie = true, auth = true) {
   const fetch = vi.fn(async () => auth ? Response.json({ posts: [] }) : new Response("example-failure-token", { status: 403 })); vi.stubGlobal("fetch", fetch);
   return { deps, cookies, goto, close, launch, fetch };
 }
+/** For tests that succeed after a few polls: skip real sleeps and use a generous deadline, so the
+ * 50 ms window plus Windows' ~15 ms timer granularity can't expire before the expected poll. */
+function untimed<T extends object>(deps: T) {
+  return { ...deps, sleep: async () => {}, publicationWaitMs: 30_000 };
+}
 describe("browser login contract", () => {
   it.each([
     ["https://example.com/path"], ["http://example.com"], ["https://u:p@example.com"],
@@ -96,7 +101,7 @@ describe("browser login contract", () => {
     const f = fixture(); let polls = 0;
     const cookies = f.cookies.getMockImplementation()!;
     f.cookies.mockImplementation(async url => url === "https://substack.com" || ++polls >= 3 ? cookies(url) : []);
-    expect(await runLogin(["https://example.com", "--user-id", "42"], f.deps)).toBe(0);
+    expect(await runLogin(["https://example.com", "--user-id", "42"], untimed(f.deps))).toBe(0);
     expect(polls).toBe(3); expect(f.fetch).toHaveBeenCalledOnce();
     expect(loadSession()?.sessionToken).toBe("example-publication-token");
   });
@@ -105,7 +110,8 @@ describe("browser login contract", () => {
     const cookies = f.cookies.getMockImplementation()!;
     f.cookies.mockImplementation(async url => url === "https://substack.com" ? cookies(url) : [{ name: "connect.sid", domain: "example.com", value: ++polls <= 2 ? "example-stale-token" : "example-rotated-token" }]);
     f.fetch.mockImplementationOnce(async () => new Response("example-failure-token", { status: 403 }));
-    expect(await runLogin(["https://example.com", "--user-id", "42"], f.deps)).toBe(0);
+    expect(await runLogin(["https://example.com", "--user-id", "42"], untimed(f.deps))).toBe(0);
+    expect(polls).toBe(3);
     expect(f.fetch).toHaveBeenCalledTimes(2);
     expect(f.fetch).toHaveBeenNthCalledWith(1, expect.any(String), expect.objectContaining({ headers: expect.objectContaining({ Cookie: expect.stringContaining("example-stale-token") }) }));
     expect(f.fetch).toHaveBeenNthCalledWith(2, expect.any(String), expect.objectContaining({ headers: expect.objectContaining({ Cookie: expect.stringContaining("example-rotated-token") }) }));

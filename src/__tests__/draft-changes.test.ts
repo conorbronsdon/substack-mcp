@@ -5,6 +5,7 @@ import {
   DraftChangeError, MAX_DRAFT_PLAN_BYTES, isHostedImageUrl, type DraftChangesInput,
 } from "../api/draft-changes.js";
 import { convertMarkdown } from "../utils/markdown-to-prosemirror.js";
+import { previewContext } from "../api/native-text.js";
 import type { DraftUpdatePayload } from "../api/types.js";
 
 const originalBody = ' {"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Original paragraph"}]}]}\n';
@@ -509,6 +510,26 @@ describe("native text edits", () => {
     const result = await applyDraftUpdate(f.client, { ...change, receipt: plan.receipt }, "example");
     expect(result).toMatchObject({ status: "verified", write_attempts: 1, changed_fields: ["body"] });
     expect(f.client.writeDraft).toHaveBeenCalledWith(42, { draft_body: body.replace("A \\u0074ypo in a link 👋", () => "A fix in a $& **label** 👋") });
+  });
+  it("never cuts preview context through a surrogate pair", async () => {
+    const lone = /\p{Cs}/u;
+    // 47 ASCII units then an emoji puts the 48-unit cut between the emoji's two halves on each side.
+    const pad = "x".repeat(47);
+    const text = `👋${pad}typo${pad}👋`;
+    const { left_context, right_context } = previewContext(text, text.indexOf("typo"), text.indexOf("typo") + 4);
+    expect(left_context).toBe(pad); expect(right_context).toBe(pad);
+    expect(lone.test(left_context) || lone.test(right_context)).toBe(false);
+    // A whole pair that fits inside the window is kept.
+    const fits = `👋${"x".repeat(46)}typo${"x".repeat(46)}👋`;
+    const kept = previewContext(fits, fits.indexOf("typo"), fits.indexOf("typo") + 4);
+    expect(kept.left_context.startsWith("👋")).toBe(true); expect(kept.right_context.endsWith("👋")).toBe(true);
+    expect(kept.left_context).toHaveLength(48); expect(kept.right_context).toHaveLength(48);
+    // End to end: the plan output stays well-formed for strict JSON consumers.
+    const draft_body = JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+    const f = fixture({ draft_body });
+    const plan = await planDraftUpdate(f.client, { draft_id: 42, text_edits: [{ find: "typo", replace: "fix" }] }, "example");
+    expect(plan.text_edit_previews?.[0]).toMatchObject({ left_context: pad, right_context: pad });
+    expect(JSON.stringify(plan.text_edit_previews)).not.toMatch(/\\ud[89a-f]/i);
   });
   it("binds the original body and exact edits, including their order", async () => {
     const f = fixture({ draft_body: body });

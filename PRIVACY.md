@@ -75,7 +75,7 @@ this feature. [Community-write setup and revocation](docs/community-writes.md).
   drives, network mounts and synced folders cannot be detected, so name a file on a
   local disk outside any sync service. It prints counts and the run's settings, never
   subscriber values; a free-text search term is reported only as `redacted`.
-  With `SUBSTACK_SUBSCRIBER_EXPORT_TOOL=1` as well, a local stdio server adds the
+  With `SUBSTACK_SUBSCRIBER_EXPORT_TOOL=1` and a private `SUBSTACK_SUBSCRIBER_EXPORT_DIR`, a local stdio server adds the
   `export_subscribers` tool, which writes the same file and returns only that
   summary to your MCP client. The client still sees the arguments you or your
   assistant pass, including the path and purpose. See [subscriber export](docs/subscriber-export.md).

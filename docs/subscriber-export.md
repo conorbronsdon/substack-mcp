@@ -86,7 +86,8 @@ Add both variables to the server's environment and restart it:
 {
   "env": {
     "SUBSTACK_EXPERIMENTAL_SUBSCRIBER_EXPORT": "1",
-    "SUBSTACK_SUBSCRIBER_EXPORT_TOOL": "1"
+    "SUBSTACK_SUBSCRIBER_EXPORT_TOOL": "1",
+    "SUBSTACK_SUBSCRIBER_EXPORT_DIR": "/example/private/exports"
   }
 }
 ```
@@ -97,7 +98,8 @@ Add both variables to the server's environment and restart it:
 `columns`, `max_rows` and `max_minutes`. With several publications a
 `publication` key is required. Its differences from the CLI:
 
-- `output` must be an **absolute** path. The server's working directory is not
+- Set `SUBSTACK_SUBSCRIBER_EXPORT_DIR` to an existing private directory with its full normalized path, no trailing separator. Use mode 0700 on macOS and Linux. On Windows, restrict inherited access to yourself. Use a local folder outside synced storage.
+- `output` must be an **absolute** path to a new .csv file directly in that directory. The server's working directory is not
   something the owner can see, so relative paths are refused.
 - The result is the summary as structured content. It never contains rows, and
   the assistant should not open the file afterwards.
@@ -110,7 +112,7 @@ Add both variables to the server's environment and restart it:
 
 The tool's annotations are `readOnlyHint: false` (it writes a file),
 `destructiveHint: true` (treat private exports as sensitive), `idempotentHint: false`
-and `openWorldHint: false` (nothing leaves your computer, and Substack is not changed).
+and `openWorldHint: true` (the tool reads Substack).
 With [agent feedback](agent-feedback.md) enabled, the call log records only the tool name,
 optional intent, outcome and duration, as for every tool.
 

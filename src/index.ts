@@ -180,7 +180,7 @@ async function main() {
       // Also requires SUBSTACK_EXPERIMENTAL_SUBSCRIBER_EXPORT=1; registerSubscriberExport checks both.
       const { registerSubscriberExport } = await import("./subscriber-export-tool.js");
       if (!registerSubscriberExport(server, publications, { transport: "stdio", env: process.env })) {
-        console.error("Warning: SUBSTACK_SUBSCRIBER_EXPORT_TOOL=1 needs SUBSTACK_EXPERIMENTAL_SUBSCRIBER_EXPORT=1; export_subscribers was not added.");
+        console.error("Warning: SUBSTACK_SUBSCRIBER_EXPORT_TOOL=1 needs SUBSTACK_EXPERIMENTAL_SUBSCRIBER_EXPORT=1 and an existing private SUBSTACK_SUBSCRIBER_EXPORT_DIR; export_subscribers was not added.");
       }
     }
     const transport = new StdioServerTransport();

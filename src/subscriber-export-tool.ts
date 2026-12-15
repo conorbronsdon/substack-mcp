@@ -1,3 +1,5 @@
+import { basename, dirname, resolve, isAbsolute } from "node:path";
+import { lstatSync } from "node:fs";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
@@ -19,7 +21,7 @@ import { cleanPurpose, exportToFile, failure, preflightOutput, type ExportFailur
 export const EXPORT_TOOL_NAME = "export_subscribers";
 
 /** Writes a local file, never changes Substack, and sends nothing to outside parties. */
-export const exportToolAnnotations = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false } as const;
+export const exportToolAnnotations = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true } as const;
 
 export function subscriberExportToolEnabled(env: NodeJS.ProcessEnv): boolean {
   return env[SUBSCRIBER_EXPORT_FLAG] === "1" && env[SUBSCRIBER_EXPORT_TOOL_FLAG] === "1";
@@ -64,6 +66,12 @@ interface Extra {
 export function registerSubscriberExport(server: McpServer, publications: PublicationConfig[],
   options: { transport: "stdio" | "http"; env?: NodeJS.ProcessEnv; deps?: ExportDeps }): boolean {
   if (options.transport !== "stdio" || !subscriberExportToolEnabled(options.env ?? process.env)) return false;
+  const directory = (options.env ?? process.env).SUBSTACK_SUBSCRIBER_EXPORT_DIR;
+  if (!directory || !isAbsolute(directory) || directory !== resolve(directory) || /^[\\/]{2}/.test(directory)) return false;
+  try {
+    const stat = lstatSync(directory);
+    if (!stat.isDirectory() || (process.platform !== "win32" && (stat.mode & 0o077))) return false;
+  } catch { return false; }
   const deps = options.deps ?? defaultDeps;
   const multi = publications.length > 1;
   const keys = publications.map(p => p.key) as [string, ...string[]];
@@ -72,7 +80,7 @@ export function registerSubscriberExport(server: McpServer, publications: Public
   const { subscription_types, activity_rating_min, activity_rating_max, created_on_or_after, created_before, search } = subscriberSearchInput.shape;
   const inputSchema = z.object({
     ...selector,
-    output: z.string().min(1).max(4096).describe("Absolute path of the CSV file to create on a local disk, as named by the owner. Relative, network (UNC, //host/share) and device paths are refused; choose a private folder outside synced or shared folders."),
+    output: z.string().min(1).max(4096).describe("Absolute path directly inside SUBSTACK_SUBSCRIBER_EXPORT_DIR for the CSV file to create on a local disk, as named by the owner. Relative, network (UNC, //host/share) and device paths are refused; choose a private folder outside synced or shared folders."),
     purpose: z.string().min(1).max(200).describe("Why the owner wants this export, in their words (1-200 printable characters). Echoed in the result, not written to the file."),
     confirm_subscriber_pii: z.literal(true).describe("Set true only after the owner explicitly asked for a file containing subscriber email addresses."),
     subscription_types, activity_rating_min, activity_rating_max, created_on_or_after, created_before, search,
@@ -105,6 +113,11 @@ export function registerSubscriberExport(server: McpServer, publications: Public
     if (!publication) return fail(failure("publication_required", 2, "Select a configured publication. No request was made."));
     running = true;
     try {
+      if (/^[\\/]{2}/.test(args.output)) return fail(failure("network_output", 2, "Network destinations are not supported."));
+      if (!isAbsolute(args.output) || args.output !== resolve(args.output) || dirname(args.output) !== directory ||
+          !/^[^:/\\\x00-\x1f]+\.csv$/i.test(basename(args.output))) {
+        return fail(failure("invalid_arguments", 2, "Choose a new CSV file directly inside the configured export directory."));
+      }
       const target = await preflightOutput(args.output, false, true);
       if (!target.ok) return fail(target);
       const token = extra._meta?.progressToken;

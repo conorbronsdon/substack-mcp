@@ -40,6 +40,7 @@ const publication = (key: string, host = `https://example-${key}.substack.com`):
 
 async function connect(pubs: PublicationConfig[] = [publication("a")], env: NodeJS.ProcessEnv = enabled, feedback?: FeedbackLog) {
   const server = createServer(pubs, feedback ? { beforeRegistration: s => enableAgentFeedback(s, feedback) } : {});
+  env = { SUBSTACK_SUBSCRIBER_EXPORT_DIR: directories.at(-1) ?? await scratch(), ...env };
   const registered = registerSubscriberExport(server, pubs, { transport: "stdio", env, deps: deps() });
   const client = new Client({ name: "example-export-test", version: "1" });
   const [ct, st] = InMemoryTransport.createLinkedPair();
@@ -72,7 +73,7 @@ describe("export_subscribers is opt-in and stdio-only", () => {
       expect(c.registered).toBe(true);
       const tool = (await c.client.listTools()).tools.find(t => t.name === EXPORT_TOOL_NAME)!;
       expect(tool.annotations).toEqual(exportToolAnnotations);
-      expect(exportToolAnnotations).toEqual({ readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false });
+      expect(exportToolAnnotations).toEqual({ readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true });
       expect(tool.inputSchema.required).toEqual(expect.arrayContaining(["output", "purpose", "confirm_subscriber_pii"]));
       expect(tool.inputSchema.properties).not.toHaveProperty("publication");
       expect(tool.description).toMatch(/never subscriber\s+rows/i);
@@ -132,6 +133,20 @@ describe("export_subscribers", () => {
       expect(result.isError).toBe(true);
       expect(JSON.parse(text(result))).toMatchObject({ code, file_written: false });
       expect(fetch).not.toHaveBeenCalled();
+    } finally { await c.close(); }
+  });
+
+  it("requires a configured directory and rejects destinations outside it before reads", async () => {
+    const dir = await scratch();
+    const other = await scratch();
+    const fetch = replay();
+    const c = await connect();
+    try {
+      const result = await c.client.callTool({ name: EXPORT_TOOL_NAME, arguments: {
+        output: join(dir, "out.csv"), purpose, confirm_subscriber_pii: true } });
+      expect(result.isError).toBe(true);
+      expect(fetch).not.toHaveBeenCalled();
+      expect(await readdir(other)).toEqual([]);
     } finally { await c.close(); }
   });
 

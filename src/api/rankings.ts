@@ -124,7 +124,7 @@ export async function rankPosts(rawInput: z.input<typeof rankPostsInput>, read: 
       "Values are as reported by Substack's dashboard email statistics; this server does not recompute, fill in or estimate them.",
       "Substack does not document rate denominators or units, so open_rate, engagement_rate and click_through_rate are passed through unchanged.",
       "value_state 'absent' means the row omitted the field; 'null' means Substack returned null. Neither is zero.",
-      rate ? "When ranking by a rate, Substack may place null rates among numeric rows rather than at one end; treat their positions as unranked." : "Rows without a numeric value are unranked. Missing-value placement can vary by metric.",
+      rate ? "When ranking by a rate, Substack may place null rates among numeric rows rather than at one end; treat their positions as unranked." : "Rows without a reported value are unranked. Missing-value placement can vary by metric.",
       "total is Substack's row count for this statistics list and may exclude posts without email statistics. Pages are separate reads and can shift between calls; a page that contradicts total is rejected.",
       "post_date is Substack's timestamp string, returned unchanged.",
     ].join(" "),

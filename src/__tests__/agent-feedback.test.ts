@@ -150,7 +150,7 @@ describe("agent feedback when enabled", () => {
     const log = new FeedbackLog(dir);
     const path = join(dir, FEEDBACK_FILE);
     expect(log.append(FEEDBACK_FILE, { message: "first" })).toBe(true);
-    const size = 5 * 1024 * 1024 - 100;
+    const size = 5 * 1024 * 1024 - 128;
     appendFileSync(path, " ".repeat(size - statSync(path).size));
     expect(log.append(FEEDBACK_FILE, { message: "界".repeat(35) })).toBe(false);
     expect(statSync(path).size).toBe(size);

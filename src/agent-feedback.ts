@@ -28,7 +28,7 @@ export const feedbackInput = {
 export class FeedbackLog {
   constructor(readonly dir: string) {}
 
-  private file(name: string, create: boolean): string | null {
+  private file(name: string, create: boolean) {
     if (create) mkdirSync(this.dir, { recursive: true, mode: 0o700 });
     if (!existsSync(this.dir)) return null;
     const dir = lstatSync(this.dir);
@@ -40,16 +40,17 @@ export class FeedbackLog {
     }
     const file = lstatSync(path);
     if (!file.isFile() || (process.platform !== "win32" && (file.mode & 0o077))) throw new Error("Private file required");
-    return path;
+    return { path, file };
   }
 
   /** Returns false when the file is full; the caller decides whether that is an error. */
   append(name: string, record: object): boolean {
-    const path = this.file(name, true)!;
+    const { path, file: expected } = this.file(name, true)!;
     const line = JSON.stringify({ ts: new Date().toISOString(), ...record }) + "\n";
     const fd = openSync(path, "a", 0o600);
     try {
       const file = fstatSync(fd);
+      if (file.dev !== expected.dev || file.ino !== expected.ino) throw new Error("Feedback file changed");
       if (!file.isFile() || (process.platform !== "win32" && (file.mode & 0o077))) throw new Error("Private file required");
       if (file.size + Buffer.byteLength(line) > MAX_FILE_BYTES) return false;
       appendFileSync(fd, line);
@@ -60,10 +61,10 @@ export class FeedbackLog {
   }
 
   read(name: string, limit: number): object[] {
-    const path = this.file(name, false);
-    if (!path) return [];
+    const entry = this.file(name, false);
+    if (!entry) return [];
     // Skip a truncated or interleaved line instead of hiding every good record.
-    return readFileSync(path, "utf8").split("\n").filter(Boolean).flatMap(line => {
+    return readFileSync(entry.path, "utf8").split("\n").filter(Boolean).flatMap(line => {
       try { return [JSON.parse(line)]; } catch { return []; }
     }).slice(-limit);
   }

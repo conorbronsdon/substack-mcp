@@ -9,6 +9,7 @@ and the git tag history (`v0.1.0`–`v0.5.0`).
 ## [Unreleased]
 
 ### Added
+- Opt-in [reader research](docs/reader-research.md) for local stdio (#248). `SUBSTACK_READER_RESEARCH=1` with the separate reader credential (`SUBSTACK_READER_SESSION_TOKEN`, `SUBSTACK_READER_USER_ID`) adds four read-only tools: `list_reader_subscriptions`, `list_reader_inbox` (read, saved and archived state), `get_reader_notes_feed` and `get_reader_post`. Each call is one bounded GET to `substack.com`; pages are capped at 50 rows with explicit truncation, and post bodies are opt-in plain text capped at 100000 characters. Reader and publication sessions never mix, there is no `publication` parameter, and the default catalog is unchanged. Reader response shapes have not been verified live.
 - Subscriber export (#249, still experimental) gains every `search_subscribers` filter
   (types, activity rating, creation dates, search), `--columns` to choose and order
   columns, `--list-columns`, and per-column `null_cells` counts. Known columns it cannot
@@ -25,6 +26,7 @@ and the git tag history (`v0.1.0`–`v0.5.0`).
 - `plan_draft_update`, `update_draft` and `drafts plan/apply` change [draft settings](docs/draft-changes.md#change-draft-settings) (#244): `slug`, `seo_title`, `seo_description`, `social_title`, `social_description`, `cover_image`, `comment_permissions` and `comment_sort`. They map to the upstream keys `slug`, `search_engine_title`, `search_engine_description`, `social_title`, `description`, `cover_image`, `write_comment_permissions` and `default_comment_sort`. Each requested setting gets a bounded before/after preview, a receipt binding and an exact readback check. `null` clears a text override or the cover; omission leaves it untouched. The PUT carries only the requested keys. `cover_image` must already be a Substack-hosted HTTPS URL (use `upload_image` first); other URLs within the length limit fail with `unhosted_cover_image` before any read. A requested setting the draft does not return fails with `setting_not_returned`.
 
 ### Changed
+- `restack` and reader research share one reader transport (`substack.sid` only, `https://substack.com` only, fixed `/api/v1` paths). Requests are unchanged.
 - The subscriber export CSV formula guard also prefixes text cells that start with a
   line feed, or with whitespace before `=`, `+`, `-` or `@`.
 - The receipt baseline now also fingerprints these settings when the draft returns them. A concurrent change to any of them makes apply fail with `stale_draft`. A plan made before upgrading can fail the same way; plan again.

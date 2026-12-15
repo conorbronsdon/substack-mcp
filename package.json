@@ -102,6 +102,7 @@
     "docs/distribution.md",
     "docs/typescript-api.md",
     "docs/reader-sessions.md",
+    "docs/reader-research.md",
     "docs/community-writes.md",
     "docs/operator-cli.md",
     "docs/http-transport.md",

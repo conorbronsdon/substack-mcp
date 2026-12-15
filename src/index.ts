@@ -152,8 +152,15 @@ async function main() {
 
   extraPublicReadOrigins();
 
+  // Reader research is a separate, opt-in surface over the reader credential only.
   const transportMode = process.env.MCP_TRANSPORT ?? "stdio";
+  const readerResearch = process.env.SUBSTACK_READER_RESEARCH === "1";
+  if (readerResearch && transportMode !== "http" && !community.reader) {
+    throw new Error("SUBSTACK_READER_RESEARCH=1 requires SUBSTACK_READER_SESSION_TOKEN and SUBSTACK_READER_USER_ID. No publication-session fallback is allowed.");
+  }
+
   if (transportMode === "http") {
+    if (readerResearch) console.error("Warning: SUBSTACK_READER_RESEARCH is local stdio only; reader research tools are not registered on the HTTP transport.");
     if (process.env.SUBSTACK_SUBSCRIBER_EXPORT_TOOL !== undefined) {
       console.error("Warning: SUBSTACK_SUBSCRIBER_EXPORT_TOOL is ignored on the HTTP transport; export_subscribers is available on local stdio only.");
     }
@@ -191,6 +198,10 @@ async function main() {
       });
       const { registerMemory } = await import("./memory-tools.js");
       registerMemory(server, publications.map((pub, i) => ({ ...pub, userId: pubCreds[i].userId })), memoryFeatures(process.env));
+    }
+    if (readerResearch && community.reader) {
+      const { registerReaderResearch } = await import("./reader-tools.js");
+      registerReaderResearch(server, { reader: community.reader, userAgent, timeoutMs });
     }
     // Registered before connect so a signal arriving during startup is still
     // handled; McpServer.close() is safe on a server that never connected.

@@ -1,10 +1,15 @@
 # Evaluation: reader-account sessions (#147)
 
-Status: **evaluated, not implemented.** Reader subscriptions and the reader inbox
-stay unsupported ([compatibility](compatibility.md)). This page records what
-supporting them would take, so the decision can be revisited with evidence. The
-September 23, 2026 probe is the only live evidence. Everything else here comes
-from this repository's code and is marked as inference where it goes further.
+Status: **superseded in part by [reader research](reader-research.md) (#248).**
+Subscriptions, the inbox, the "for-you" Notes feed and reader post reads now ship
+as opt-in, read-only, local stdio tools over the separate reader credential
+already used by `restack`. That follows Option B's host routing and separation
+rules, but uses environment variables instead of a `login --reader` profile, and
+`get_reader_post` can return bounded body text on request. The upstream field
+shapes remain unverified. The rest of this page is the original evaluation, kept
+for its risk analysis. The September 23, 2026 probe is the only live evidence.
+Everything else here comes from this repository's code and is marked as
+inference where it goes further.
 
 ## What was asked
 

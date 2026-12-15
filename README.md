@@ -348,9 +348,20 @@ was omitted.
 Archive full pages have `has_more: null` because no total is returned. Public
 post `body_status` is a heuristic based on audience and body presence; it does
 not establish full access. The anonymous reader does not use subscription
-entitlements. Reader subscriptions and inbox are unsupported: the configured
-publication session received 401 on the `substack.com` reader-account routes,
-which require a separate reader session this server does not manage.
+entitlements. For your own subscriptions, inbox and Notes feed, see the optional
+reader research tools below; they use a separate reader session, never the
+publication session.
+
+### Optional reader research
+
+On local stdio, `SUBSTACK_READER_RESEARCH=1` with the separate reader credential
+(`SUBSTACK_READER_SESSION_TOKEN` and `SUBSTACK_READER_USER_ID`) adds four
+read-only tools for the account you read with: `list_reader_subscriptions`,
+`list_reader_inbox` (with read, saved and archived state), `get_reader_notes_feed`
+and `get_reader_post`. Each makes one bounded GET to `substack.com`, reports
+truncation, and returns only what Substack serves to that account. Off by
+default; no publication parameter, and no publication session is ever used. See
+[reader research](docs/reader-research.md).
 
 ### Optional local archive and historical analytics
 

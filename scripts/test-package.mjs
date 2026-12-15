@@ -21,7 +21,7 @@ const npm = (args, cwd) => execFileSync(process.execPath, [process.env.npm_execp
 const requiredFiles = ['package.json', 'server.json', 'README.md', 'LICENSE', 'CHANGELOG.md',
   'docs/calendar-sync.md', 'docs/cloud-calendar-sync.md', 'docs/subscribers.md', 'docs/subscriber-step-up.md', 'docs/subscriber-export.md', 'docs/subscriber-export-design.md', 'docs/authoring.md', 'docs/export.md', 'docs/analytics-rankings.md', 'docs/analytics-to-draft.md', 'docs/editorial.md', 'docs/remote-images.md', 'docs/draft-changes.md',
   'docs/workflow.md', 'docs/tool-contract.md', 'docs/draft-tags.md', 'docs/plugins.md', 'docs/containers.md',
-  'docs/compatibility.md', 'docs/compatibility-report.md', 'docs/release-checklist.md', 'docs/distribution.md', 'docs/typescript-api.md', 'docs/reader-sessions.md', 'docs/community-writes.md', 'docs/operator-cli.md', 'docs/http-transport.md', 'docs/publication-memory.md', 'docs/agent-feedback.md', 'docs/errors.md', 'dist/index.js', 'dist/login.js'];
+  'docs/compatibility.md', 'docs/compatibility-report.md', 'docs/release-checklist.md', 'docs/distribution.md', 'docs/typescript-api.md', 'docs/reader-sessions.md', 'docs/reader-research.md', 'docs/community-writes.md', 'docs/operator-cli.md', 'docs/http-transport.md', 'docs/publication-memory.md', 'docs/agent-feedback.md', 'docs/errors.md', 'dist/index.js', 'dist/login.js'];
 let transport;
 try {
   const [packed] = JSON.parse(npm(['pack', '--json', '--ignore-scripts', '--pack-destination', scratch], process.cwd()));
@@ -175,6 +175,30 @@ try {
       return true;
     });
   }
+  assert.throws(() => execFileSync(process.execPath, [cli, 'serve'], {
+    env: { ...doctorEnv, SUBSTACK_READER_RESEARCH: '1' }, encoding: 'utf8', timeout: 10_000, stdio: 'pipe',
+  }), error => {
+    assert.equal(error.status, 1);
+    assert.match(error.stderr, /SUBSTACK_READER_RESEARCH=1 requires SUBSTACK_READER_SESSION_TOKEN/);
+    assert.ok(!error.stderr.includes('server running'), 'Reader research without a reader credential must fail before connection');
+    return true;
+  });
+  transport = new StdioClientTransport({
+    command: process.execPath, args: [cli], stderr: 'pipe',
+    env: { ...doctorEnv, SUBSTACK_READER_RESEARCH: '1', SUBSTACK_READER_SESSION_TOKEN: readerSessionToken, SUBSTACK_READER_USER_ID: '7' },
+  });
+  const readerTools = new Client({ name: 'reader-research-smoke', version: '1.0.0' });
+  await readerTools.connect(transport, { timeout: 10_000 });
+  const readerNames = ['get_reader_notes_feed', 'get_reader_post', 'list_reader_inbox', 'list_reader_subscriptions'];
+  const listedReader = (await readerTools.listTools()).tools.filter(t => readerNames.includes(t.name));
+  assert.deepEqual(listedReader.map(t => t.name).sort(), readerNames);
+  for (const tool of listedReader) {
+    assert.ok(tool.outputSchema);
+    assert.equal(tool.annotations.readOnlyHint, true);
+    assert.equal(tool.annotations.destructiveHint, false);
+    assert.ok(!Object.hasOwn(tool.inputSchema.properties, 'publication'));
+  }
+  await readerTools.close();
   transport = new StdioClientTransport({
     command: process.execPath, args: [cli], stderr: 'pipe',
     env: { ...doctorEnv, SUBSTACK_ARCHIVE: '1', SUBSTACK_HISTORY: '1' },

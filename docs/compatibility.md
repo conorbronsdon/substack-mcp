@@ -67,8 +67,10 @@ Public community reads (profiles, profile feeds, Note threads, archives and publ
 posts) arrived in 1.3 as anonymous, allowlisted reads. Comments and restacks
 arrived in 1.4 as experimental tools whose live writes stay disabled unless the
 operator opts in, with per-call consent; live verification is pending (see
-[community writes](community-writes.md)). Reader subscriptions and inbox remain
-unsupported (see the [reader-session evaluation](reader-sessions.md)). The
+[community writes](community-writes.md)). Reader subscriptions, inbox, the
+"for-you" Notes feed and reader post reads are an opt-in, local stdio surface
+over the separate reader credential; their upstream field shapes are not yet
+live-verified (see [reader research](reader-research.md)). The
 optional OS keychain backend (1.3) is verified by a live CI round trip on
 Windows, macOS (temporary keychain) and Linux (gnome-keyring). MCPB and hosted multi-tenant operation remain
 out of scope. Container support starts with Linux

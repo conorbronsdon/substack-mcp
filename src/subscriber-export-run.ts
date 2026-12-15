@@ -75,20 +75,20 @@ type Search = (input: SubscriberSearchInput, request: { signal: AbortSignal }) =
 
 /** Read every matching subscriber, then publish the CSV atomically. Writes nothing unless every page verified. */
 export async function exportToFile(plan: ExportPlan, publication: string, search: Search, deps: ExportDeps,
-  hooks: { signal?: AbortSignal; onPage?: (progress: ExportProgress) => void } = {}): Promise<{ ok: true; summary: ExportSummary } | ExportFailure> {
+  hooks: { directoryUnchanged?: () => boolean; signal?: AbortSignal; onPage?: (progress: ExportProgress) => void } = {}): Promise<{ ok: true; summary: ExportSummary } | ExportFailure> {
   const startedAt = new Date(deps.now()).toISOString();
   try {
     const result = await collectSubscriberExport(search, { filters: plan.filters, include: includeFor(plan.columns), ...hooks },
       { ...DEFAULT_EXPORT_BUDGET, maxRows: plan.maxRows, maxDurationMs: plan.maxMinutes * 60_000 }, deps);
     const csv = toCsv(result.rows, plan.columns);
     const stillWanted = () => {
+      if (hooks.directoryUnchanged && !hooks.directoryUnchanged()) throw new Error("Export directory changed");
       if (hooks.signal?.aborted) throw new SubscriberExportError("cancelled", result.pages, result.rows.length);
       if (deps.now() > result.deadline_at) throw new SubscriberExportError("deadline_exceeded", result.pages, result.rows.length);
     };
-    stillWanted();
     // writeAtomic can publish and then fail removing its temporary copy, so report what it says it published.
     const written = { published: false };
-    try { await writeAtomic(plan.output, csv, plan.force, written, stillWanted); }
+    try { stillWanted(); await writeAtomic(plan.output, csv, plan.force, written, stillWanted); }
     catch (error) {
       if (error instanceof SubscriberExportError) throw error;
       return failure("write_failed", 1, "Writing the CSV failed. Check the output path and the output directory for a leftover temporary file, and delete any copy you should not keep. No subscriber data was printed.",

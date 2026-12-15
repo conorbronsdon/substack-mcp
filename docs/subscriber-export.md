@@ -28,7 +28,7 @@ fields. Delete the file when the purpose is complete.
 Every run needs three explicit acts:
 
 1. The operator enables the feature: `SUBSTACK_EXPERIMENTAL_SUBSCRIBER_EXPORT=1`
-   (exactly `1`). The MCP tool additionally needs `SUBSTACK_SUBSCRIBER_EXPORT_TOOL=1`.
+   (exactly `1`). The MCP tool additionally needs both `SUBSTACK_SUBSCRIBER_EXPORT_TOOL=1` and a private `SUBSTACK_SUBSCRIBER_EXPORT_DIR`. On Windows check the folder permissions yourself. Keep the directory and its parents under your control throughout the export.
 2. Per run, the owner confirms that the file will contain subscriber personal
    data: `--confirm-subscriber-pii` (CLI) or `confirm_subscriber_pii: true` (MCP).
 3. Per run, the owner states the purpose: `--purpose` / `purpose`, 1–200
@@ -80,7 +80,7 @@ contradict a filter.
 
 ## MCP tool (local stdio only)
 
-Add both variables to the server's environment and restart it:
+Add all three variables to the server's environment and restart it:
 
 ```json
 {

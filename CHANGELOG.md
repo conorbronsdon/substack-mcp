@@ -16,7 +16,8 @@ and the git tag history (`v0.1.0`–`v0.5.0`).
   request as `column_unavailable`, each with a reason, instead of being written blank.
   Summaries add page-overlap `verification` and report a search term only as
   `redacted`. A step-up 403 is reported as `reauthentication_required`. On local stdio,
-  `SUBSTACK_SUBSCRIBER_EXPORT_TOOL=1` together with the export flag adds an
+  `SUBSTACK_SUBSCRIBER_EXPORT_TOOL=1` together with the export flag and a private
+  `SUBSTACK_SUBSCRIBER_EXPORT_DIR` adds an
   `export_subscribers` tool that writes the same local CSV. It returns only the
   counts-only summary, supports progress and cancellation, and is never registered on
   HTTP or in the default catalog. Guide: `docs/subscriber-export.md`.

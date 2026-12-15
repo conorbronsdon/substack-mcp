@@ -68,10 +68,16 @@ export function registerSubscriberExport(server: McpServer, publications: Public
   if (options.transport !== "stdio" || !subscriberExportToolEnabled(options.env ?? process.env)) return false;
   const directory = (options.env ?? process.env).SUBSTACK_SUBSCRIBER_EXPORT_DIR;
   if (!directory || !isAbsolute(directory) || directory !== resolve(directory) || /^[\\/]{2}/.test(directory)) return false;
-  try {
-    const stat = lstatSync(directory);
-    if (!stat.isDirectory() || (process.platform !== "win32" && (stat.mode & 0o077))) return false;
-  } catch { return false; }
+  const directoryIdentity = () => {
+    try {
+      const stat = lstatSync(directory, { bigint: true });
+      if (!stat.isDirectory() || (process.platform !== "win32" && (stat.mode & 0o077n))) return null;
+      return [stat.dev, stat.ino, stat.birthtimeNs].join(":");
+    } catch { return null; }
+  };
+  const original = directoryIdentity();
+  if (!original) return false;
+  const directoryUnchanged = () => directoryIdentity() === original;
   const deps = options.deps ?? defaultDeps;
   const multi = publications.length > 1;
   const keys = publications.map(p => p.key) as [string, ...string[]];
@@ -114,7 +120,7 @@ export function registerSubscriberExport(server: McpServer, publications: Public
     running = true;
     try {
       if (/^[\\/]{2}/.test(args.output)) return fail(failure("network_output", 2, "Network destinations are not supported."));
-      if (!isAbsolute(args.output) || args.output !== resolve(args.output) || dirname(args.output) !== directory ||
+      if (!directoryUnchanged() || !isAbsolute(args.output) || args.output !== resolve(args.output) || dirname(args.output) !== directory ||
           !/^[^:/\\\x00-\x1f]+\.csv$/i.test(basename(args.output))) {
         return fail(failure("invalid_arguments", 2, "Choose a new CSV file directly inside the configured export directory."));
       }
@@ -126,7 +132,7 @@ export function registerSubscriberExport(server: McpServer, publications: Public
           message: `${progress.pages} subscriber pages verified` } }).catch(() => {});
       };
       const outcome = await exportToFile({ output: target.path, purpose, force: false, filters: filters.filters, columns, maxRows: args.max_rows, maxMinutes: args.max_minutes },
-        publication.key, (input, request) => publication.client.subscribers.search(input, request), deps, { signal: extra.signal, onPage });
+        publication.key, (input, request) => publication.client.subscribers.search(input, request), deps, { signal: extra.signal, onPage, directoryUnchanged });
       if (!outcome.ok) return fail(outcome);
       return { structuredContent: outcome.summary, content: [{ type: "text" as const, text: JSON.stringify(outcome.summary) }] };
     } catch {

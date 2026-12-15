@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, rename, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -25,11 +25,11 @@ afterEach(async () => {
   for (const path of directories.splice(0)) await rm(path, { recursive: true, force: true });
 });
 
-function replay(override: (call: number, url: string) => Response | Promise<Response> | undefined = () => undefined) {
+function replay(override: (call: number, url: string) => Response | Promise<Response | undefined> | undefined = () => undefined) {
   let call = 0;
   const fetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
     const { offset, limit } = JSON.parse(String(init!.body)) as { offset: number; limit: number };
-    return override(call++, String(url)) ?? Response.json({ count: all.length, subscribers: all.slice(offset, offset + limit) });
+    return (await override(call++, String(url))) ?? Response.json({ count: all.length, subscribers: all.slice(offset, offset + limit) });
   });
   vi.stubGlobal("fetch", fetch);
   return fetch;
@@ -59,12 +59,51 @@ describe("export_subscribers is opt-in and stdio-only", () => {
   ] as const)("is not registered with %s", async (_name, env, transport) => {
     const pubs = [publication("a")];
     const server = createServer(pubs);
-    expect(registerSubscriberExport(server, pubs, { transport, env })).toBe(false);
+    expect(registerSubscriberExport(server, pubs, { transport, env: { ...env, SUBSTACK_SUBSCRIBER_EXPORT_DIR: await scratch() } })).toBe(false);
     const client = new Client({ name: "example-export-test", version: "1" });
     const [ct, st] = InMemoryTransport.createLinkedPair();
     await Promise.all([client.connect(ct), server.connect(st)]);
     try { expect((await client.listTools()).tools.map(t => t.name)).not.toContain(EXPORT_TOOL_NAME); }
     finally { await client.close(); await server.close(); }
+  });
+
+  it("rejects missing, relative, nonexistent, non-directory and shared destinations", async () => {
+    const dir = await scratch(), file = join(dir, "file");
+    await writeFile(file, "");
+    const pubs = [publication("a")];
+    const invalid = [undefined, "relative", join(dir, "missing"), file];
+    if (process.platform !== "win32") {
+      await chmod(dir, 0o750);
+      invalid.push(dir);
+    }
+    for (const path of invalid) {
+      const server = createServer(pubs);
+      expect(registerSubscriberExport(server, pubs, { transport: "stdio",
+        env: { ...enabled, SUBSTACK_SUBSCRIBER_EXPORT_DIR: path } })).toBe(false);
+      await server.close();
+    }
+  });
+
+  it.each(["before", "during"])("refuses a directory swapped %s collection", async when => {
+    const backup = await scratch(), dir = await scratch();
+    const swap = async () => {
+      await rename(dir, join(backup, "original"));
+      await mkdir(dir, { mode: 0o700 });
+    };
+    const fetch = replay(async call => {
+      if (when === "during" && call === 0) await swap();
+      return undefined;
+    });
+    const c = await connect();
+    try {
+      if (when === "before") await swap();
+      const result = await c.client.callTool({ name: EXPORT_TOOL_NAME, arguments: {
+        output: join(dir, "out.csv"), purpose, confirm_subscriber_pii: true } });
+      expect(result.isError).toBe(true);
+      if (when === "before") expect(fetch).not.toHaveBeenCalled();
+      else expect(fetch).toHaveBeenCalled();
+      expect(await readdir(dir)).toEqual([]);
+    } finally { await c.close(); }
   });
 
   it("declares explicit local-write hints and requires consent, purpose and output", async () => {
@@ -257,7 +296,7 @@ describe("export_subscribers", () => {
       expect(result.isError).toBeFalsy();
       const calls = await readFile(join(home, "feedback", CALLS_FILE), "utf8");
       expect(JSON.parse(calls.trim().split("\n").at(-1)!)).toMatchObject({ tool: EXPORT_TOOL_NAME, intent: "export list", outcome: "ok" });
-      expect(calls).not.toContain(purpose); expect(calls).not.toContain(dir);
+      expect(calls).not.toContain(purpose); expect(calls).not.toContain(JSON.stringify(dir).slice(1, -1));
       for (const email of emails) expect(calls).not.toContain(email);
     } finally { await c.close(); }
   });

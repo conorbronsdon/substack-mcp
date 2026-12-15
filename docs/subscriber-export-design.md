@@ -3,7 +3,7 @@
 Status: **experimental**. The export is off unless
 `SUBSTACK_EXPERIMENTAL_SUBSCRIBER_EXPORT=1` is set. #249 added search filters,
 column selection, blank-cell counts and an opt-in, stdio-only MCP tool
-(`export_subscribers`, which also needs `SUBSTACK_SUBSCRIBER_EXPORT_TOOL=1`). It
+(`export_subscribers`, which also needs `SUBSTACK_SUBSCRIBER_EXPORT_TOOL=1` and a private `SUBSTACK_SUBSCRIBER_EXPORT_DIR`). It
 has only been exercised against synthetic fixtures. Nothing here is a supported
 1.x interface until this design is reviewed and live-verified. Usage is in
 [Export subscribers to a local CSV](subscriber-export.md).

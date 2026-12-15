@@ -14,6 +14,23 @@ type Match = { start: number; end: number; replacement: string };
 function object(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
+const CONTEXT = 48;
+const high = (code: number) => code >= 0xd800 && code <= 0xdbff;
+const low = (code: number) => code >= 0xdc00 && code <= 0xdfff;
+/** A cut at `i` splits a surrogate pair when a high surrogate sits just before it and a low one at it. */
+function splitsPair(text: string, i: number) {
+  return i > 0 && i < text.length && high(text.charCodeAt(i - 1)) && low(text.charCodeAt(i));
+}
+/** Preview context bounded to 48 UTF-16 units, narrowed so it never emits a lone surrogate
+ * (strict JSON consumers reject one). Matches already begin and end on code-point boundaries,
+ * because `find` cannot contain a lone surrogate. */
+export function previewContext(text: string, start: number, end: number) {
+  let from = Math.max(0, start - CONTEXT);
+  if (splitsPair(text, from)) from += 1;
+  let to = Math.min(text.length, end + CONTEXT);
+  if (splitsPair(text, to)) to -= 1;
+  return { left_context: text.slice(from, start), right_context: text.slice(end, to) };
+}
 
 /** Keep opaque nodes intact, even attributes containing numbers beyond JS precision.
  * Reject ambiguous JSON tokens instead of reserializing a whole document. */
@@ -53,8 +70,8 @@ export function editNativeText(body: string | null, edits: z.output<typeof textE
       if (group.some(other => start < other.end && end > other.start)) return;
       group.push({ start, end, replacement: replace });
       matches.set(run, group);
-      previews.push({ path: run.path, left_context: run.text.slice(Math.max(0, start - 48), start),
-        find, replace, right_context: run.text.slice(end, end + 48) });
+      const { left_context, right_context } = previewContext(run.text, start, end);
+      previews.push({ path: run.path, left_context, find, replace, right_context });
     }
     if (!found) return;
   }

@@ -36,6 +36,7 @@ npm test        # vitest run
 
 ## Testing
 Tests live in `src/__tests__/`; `npm test` discovers the current suites.
+`vitest.config.ts` loads `src/__tests__/setup/offline-fetch.ts`, which fails any test that makes an unstubbed non-loopback `fetch`.
 `npm run test:package` verifies the installed npm artifact and sample workflow.
 `npm run test:release` exercises release metadata and recovery controls.
 Output contract snapshots cover single- and multiple-publication schemas.

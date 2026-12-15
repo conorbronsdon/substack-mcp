@@ -4,6 +4,13 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { runVoice } from "../voice-cli.js";
 import { voiceProfiles } from "../voice-profile.js";
+import { topLevelHelp } from "../cli-help.js";
+
+it("lists the voice command and drafts check in top-level help", () => {
+  expect(topLevelHelp).toContain("voice list/config");
+  expect(topLevelHelp).toContain("run voice --help");
+  expect(topLevelHelp).toMatch(/drafts [a-z/]*\bcheck\b/);
+});
 
 let dir: string, newsletter: string, studio: string;
 const secret = "Example private reference passage";

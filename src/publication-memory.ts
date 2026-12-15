@@ -41,12 +41,38 @@ function validateIdentity(raw: unknown, publication: number) {
   return post.id;
 }
 
+/** Stable failure codes for the memory tools. Messages never include paths, keys or upstream detail. */
+export type MemoryErrorCode = "publication_changed" | "newer_sync_committed" | "concurrent_sync" | "storage_not_private" | "fts5_unavailable";
+const memoryMessages: Record<MemoryErrorCode, string> = {
+  publication_changed: "This local store is bound to a different publication ID than the one Substack now returns. Nothing was committed. Use a separate private MCP home for the other publication, or remove the memory directory to start over.",
+  newer_sync_committed: "A newer sync already committed at least one post on this page. Nothing from this call was committed. Run the sync again to refresh.",
+  concurrent_sync: "Another sync wrote this page at the same moment or holds the local database. Nothing from this call was committed. Retry once the other sync finishes.",
+  storage_not_private: "Local memory storage must be an owner-only directory (0700) holding owner-only regular files (0600). Restrict the permissions and retry.",
+  fts5_unavailable: "This Node build's SQLite lacks FTS5, which the local archive needs. Use Node 22.13+ or 24 with built-in SQLite, or unset SUBSTACK_ARCHIVE.",
+};
+export class MemoryError extends Error {
+  constructor(public readonly code: MemoryErrorCode) { super(memoryMessages[code]); this.name = "MemoryError"; }
+}
+/** Map known failures, including raw SQLite ones, to a MemoryError. Anything else stays unclassified. */
+export function toMemoryError(error: unknown): MemoryError | undefined {
+  if (error instanceof MemoryError) return error;
+  const message = error instanceof Error ? error.message : "";
+  if (/no such module: fts5/i.test(message)) return new MemoryError("fts5_unavailable");
+  if (/database is locked|SQLITE_BUSY/i.test(message)) return new MemoryError("concurrent_sync");
+  return undefined;
+}
+
+const MAX_BODY_UNITS = 2_000_000;
 // Index readable text only. Never render HTML, follow links or load embeds.
+// One oversized body is recorded as unavailable (null) instead of aborting its whole page.
 async function bodyText(raw: unknown) {
-  const html = z.string().max(2_000_000).nullish().parse(raw);
-  if (!html) return null;
-  const { archiveText } = await import("./archive-text.js");
-  return archiveText(html);
+  const html = z.string().nullish().parse(raw);
+  if (!html || html.length > MAX_BODY_UNITS) return null;
+  const { archiveText, ArchiveLimitError } = await import("./archive-text.js");
+  try { return archiveText(html); } catch (error) {
+    if (error instanceof ArchiveLimitError) return null;
+    throw error;
+  }
 }
 
 export class PublicationMemory {
@@ -60,10 +86,10 @@ export class PublicationMemory {
     if (write) mkdirSync(this.dir, { recursive: true, mode: 0o700 });
     if (!write && !existsSync(this.file)) return null;
     const dir = lstatSync(this.dir);
-    if (!dir.isDirectory() || (process.platform !== "win32" && (dir.mode & 0o077))) throw new Error("Private directory required");
+    if (!dir.isDirectory() || (process.platform !== "win32" && (dir.mode & 0o077))) throw new MemoryError("storage_not_private");
     if (write && !existsSync(this.file)) closeSync(openSync(this.file, "wx", 0o600));
     const file = lstatSync(this.file);
-    if (!file.isFile() || (process.platform !== "win32" && (file.mode & 0o077))) throw new Error("Private file required");
+    if (!file.isFile() || (process.platform !== "win32" && (file.mode & 0o077))) throw new MemoryError("storage_not_private");
     return new DatabaseSync(this.file, { readOnly: !write });
   }
 
@@ -99,12 +125,17 @@ export class PublicationMemory {
       `);
       const scope = db.prepare("SELECT id FROM scope").get();
       if (!scope) db.prepare("INSERT INTO scope VALUES (?)").run(publication);
-      else if (scope.id !== publication) throw new Error("Publication changed");
+      else if (scope.id !== publication) throw new MemoryError("publication_changed");
       if (this.features.archive) db.exec(`CREATE VIRTUAL TABLE IF NOT EXISTS posts USING fts5(
         title, subtitle, description, body, url UNINDEXED, published UNINDEXED, captured UNINDEXED, body_captured UNINDEXED)`);
       for (const post of posts) {
         if (this.features.archive) this.index(db, post, captured);
         if (this.features.history) {
+          // Same post and millisecond as a committed sync: name the collision instead of a raw constraint error.
+          // The check runs inside BEGIN IMMEDIATE, so no other writer can slip in between it and the insert.
+          if (db.prepare("SELECT 1 FROM observations WHERE post_id=? AND captured=?").get(post.id, captured)) {
+            throw new MemoryError("concurrent_sync");
+          }
           db.prepare("INSERT INTO observations VALUES (?,?,?,?,?,?,?)")
             .run(post.id, captured, ...metrics.map(k => post.stats?.[k] ?? null));
         }
@@ -125,7 +156,7 @@ export class PublicationMemory {
 
   private index(db: DatabaseSync, post: Post, captured: string) {
     const old = db.prepare("SELECT captured,body,body_captured FROM posts WHERE rowid=?").get(post.id);
-    if (old && String(old.captured) > captured) throw new Error("Newer sync already committed");
+    if (old && String(old.captured) > captured) throw new MemoryError("newer_sync_committed");
     db.prepare("INSERT OR REPLACE INTO posts(rowid,title,subtitle,description,body,url,published,captured,body_captured) VALUES (?,?,?,?,?,?,?,?,?)")
       .run(post.id, post.title ?? null, post.subtitle ?? null, post.description ?? null,
         post.body === undefined ? old?.body ?? null : post.body, post.canonical_url ?? null, post.post_date, captured,

@@ -216,6 +216,40 @@ test('verification tolerates propagation with bounded read-only polling', async 
   assert.equal(reads, 1);
 });
 
+test('verify-npm waits out minutes of npm propagation, then fails within a bounded budget', async () => {
+  const complete = decideRelease(pkg, sha, state());
+  // npm served the v1.5.0 version about two minutes after publish.
+  let clock = 0, reads = 0;
+  const waits = [], sleep = async ms => { waits.push(ms); clock += ms; };
+  assert.deepEqual(await verifyWithPolling(async () => {
+    reads++;
+    return clock < 120_000 ? { ...complete, npm: true } : complete;
+  }, 'verify-npm', sha, sleep, { now: () => clock }), complete);
+  assert.ok(clock >= 120_000 && clock <= 135_000, `stopped soon after propagation (${clock} ms)`);
+  assert.deepEqual(waits.slice(0, 5), [1000, 3000, 5000, 10000, 15000]);
+  assert.ok(waits.every(ms => ms <= 15000));
+
+  // Never served: give up with the retryable message once the four-minute budget would be exceeded.
+  clock = 0; reads = 0;
+  await assert.rejects(verifyWithPolling(async () => { reads++; return { ...complete, npm: true }; },
+    'verify-npm', sha, async ms => { clock += ms; }, { now: () => clock }), /npm publication is not yet verified/);
+  assert.ok(clock <= 240_000 && clock > 225_000, `bounded wait (${clock} ms)`);
+  // 1+3+5+10 s, then fourteen 15 s waits (229 s total); a fifteenth would pass 240 s.
+  assert.equal(reads, 19);
+
+  // Slow lookups count against the budget too, so wall-clock time stays bounded.
+  clock = 0; reads = 0;
+  await assert.rejects(verifyWithPolling(async () => { reads++; clock += 60_000; return { ...complete, npm: true }; },
+    'verify-npm', sha, async ms => { clock += ms; }, { now: () => clock }), /not yet verified/);
+  assert.ok(reads <= 5 && clock <= 240_000 + 60_000, `wall clock bounded (${clock} ms, ${reads} reads)`);
+
+  // Non-retryable failures still stop at once, even with the longer budget.
+  reads = 0;
+  await assert.rejects(verifyWithPolling(async () => { reads++; return complete; }, 'verify-npm', newerSha,
+    async () => assert.fail('must not retry target mismatch')), /target changed/);
+  assert.equal(reads, 1);
+});
+
 test('only verification polls transient lookups, never auth failures or the initial plan', async () => {
   for (const [command, status, expectedReads] of [['plan', 503, 1], ['verify', 503, 3], ['verify', 429, 3], ['verify', 403, 1]]) {
     let reads = 0;

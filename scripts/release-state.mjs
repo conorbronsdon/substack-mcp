@@ -146,15 +146,27 @@ export function verifyStage(plan, command, expectedTarget) {
   if (command === 'verify') requireState(!plan.github, 'GitHub release is not yet verified; wait and rerun', true);
 }
 
-export async function verifyWithPolling(inspect, command, expectedTarget, sleep = delay) {
-  for (let attempt = 0; attempt < 3; attempt++) {
+// npm can take minutes to serve a just-published version (about two on v1.5.0), so verify-npm
+// waits up to four minutes. The later stages keep the short window: one then three seconds.
+export const verifyBudgetMs = command => command === 'verify-npm' ? 240_000 : 4_000;
+const pollDelay = attempt => [1000, 3000, 5000, 10000][attempt] ?? 15000;
+
+/** Read-only polling. Only retryable states are retried, and only until the command's wait budget
+ * (counted as the larger of time slept and wall-clock time) would be exceeded. */
+export async function verifyWithPolling(inspect, command, expectedTarget, sleep = delay, { budgetMs = verifyBudgetMs(command), now = Date.now } = {}) {
+  const start = now();
+  let waited = 0;
+  for (let attempt = 0; ; attempt++) {
     try {
       const plan = await inspect();
       verifyStage(plan, command, expectedTarget);
       return plan;
     } catch (error) {
-      if (command === 'plan' || !(error instanceof ReleaseStateError) || !error.retryable || attempt === 2) throw error;
-      await sleep(attempt === 0 ? 1000 : 3000);
+      if (command === 'plan' || !(error instanceof ReleaseStateError) || !error.retryable) throw error;
+      const wait = pollDelay(attempt);
+      if (Math.max(waited, now() - start) + wait > budgetMs) throw error;
+      await sleep(wait);
+      waited += wait;
     }
   }
 }

@@ -16,7 +16,7 @@ Create and manage your Substack newsletter from your AI assistant or terminal. P
 
 ---
 
-![Create, search, export, plan and review a draft with substack-mcp](https://raw.githubusercontent.com/conorbronsdon/substack-mcp/7ff5082975df7e8cad8198c103a74ba303ccf492/docs/workflow-demo.gif)
+![Create, search, export, plan and review a draft with substack-mcp](https://raw.githubusercontent.com/conorbronsdon/substack-mcp/2650bdd98f0e8b029538b917950e53b8aa9e18a2/docs/workflow-demo.gif)
 
 The demo runs actual MCP handlers against offline sample data. No live API calls or publication occur. Follow the [draft workflow](docs/workflow.md) to create, find, export and review a post.
 
@@ -380,7 +380,8 @@ subscribers export` writes every matching subscriber, including email addresses,
 to one CSV file on your computer. It supports the `search_subscribers` filters,
 column selection (including the `activity_rating` engagement column) and
 per-column blank counts. Each run needs `--confirm-subscriber-pii` and a
-`--purpose`. Output is a counts-only summary; rows are never printed. On local
+`--purpose`. The summary includes the file path, purpose, columns and counts.
+Subscriber rows stay in the CSV. On local
 stdio, also setting `SUBSTACK_SUBSCRIBER_EXPORT_TOOL=1` and a private `SUBSTACK_SUBSCRIBER_EXPORT_DIR` adds an
 `export_subscribers` tool with the same behavior. It is never offered over HTTP.
 See [subscriber export](docs/subscriber-export.md) for consent, file location

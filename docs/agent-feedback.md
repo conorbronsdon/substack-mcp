@@ -31,8 +31,8 @@ When enabled:
   results are never logged, but an agent can still put user content in an
   `intent`.
 
-The default catalog (39 tools) and its schemas are unchanged when the setting
-is off.
+With feedback off, the default 40 tools have no `intent` field. Refresh the tool
+list and schemas after restarting with a different feedback setting.
 
 ## Read the feedback
 

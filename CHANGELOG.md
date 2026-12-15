@@ -8,8 +8,12 @@ and the git tag history (`v0.1.0`–`v0.5.0`).
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-15
+
 ### Added
-- Opt-in [reader research](docs/reader-research.md) for local stdio (#248). `SUBSTACK_READER_RESEARCH=1` with the separate reader credential (`SUBSTACK_READER_SESSION_TOKEN`, `SUBSTACK_READER_USER_ID`) adds four read-only tools: `list_reader_subscriptions`, `list_reader_inbox` (read, saved and archived state), `get_reader_notes_feed` and `get_reader_post`. Each call is one bounded GET to `substack.com`; pages are capped at 50 rows with explicit truncation, and post bodies are opt-in plain text capped at 100000 characters. Reader and publication sessions never mix, there is no `publication` parameter, and the default catalog is unchanged. Reader response shapes have not been verified live.
+- `get_audience_report` brings the default catalog to 40 tools. Its [13 dashboard reports](docs/audience.md) cover audience overlap, locations, retention, churn, referrals, network attribution, paid growth and trends (#243, #247). Referral leaderboard rows omit names and email addresses. Nonempty churn, leaderboard and ARR results have only been tested with fixtures.
+- `rank_posts` and `analytics rank` support 19 sort keys and 39 per-post metrics (#246). [Compare metrics](docs/analytics-rankings.md) within pages of up to 20 posts. Missing values remain distinct from zero.
+- Opt-in [reader research](docs/reader-research.md) for local stdio (#248). `SUBSTACK_READER_RESEARCH=1` with the separate reader credential (`SUBSTACK_READER_SESSION_TOKEN`, `SUBSTACK_READER_USER_ID`) adds four read-only tools: `list_reader_subscriptions`, `list_reader_inbox` (read, saved and archived state), `get_reader_notes_feed` and `get_reader_post`. Each call is one bounded GET to `substack.com`; pages are capped at 50 rows with explicit truncation, and post bodies are opt-in plain text capped at 100000 characters. Reader and publication sessions never mix, there is no `publication` parameter, and these four tools stay out of the default catalog. Reader response shapes have not been verified live.
 - Subscriber export (#249, still experimental) gains every `search_subscribers` filter
   (types, activity rating, creation dates, search), `--columns` to choose and order
   columns, `--list-columns`, and per-column `null_cells` counts. Known columns it cannot
@@ -20,7 +24,7 @@ and the git tag history (`v0.1.0`–`v0.5.0`).
   `SUBSTACK_SUBSCRIBER_EXPORT_TOOL=1` together with the export flag and a private
   `SUBSTACK_SUBSCRIBER_EXPORT_DIR` adds an
   `export_subscribers` tool that writes the same local CSV. It returns only the
-  counts-only summary, supports progress and cancellation, and is never registered on
+  summary with the destination, purpose and counts, omits subscriber rows, supports progress and cancellation, and is never registered on
   HTTP or in the default catalog. Guide: `docs/subscriber-export.md`.
 - `plan_draft_update`, `update_draft` and `drafts plan/apply` accept typed `insert_blocks` (#245). Each insert places a native YouTube (`youtube2` with `attrs.videoId`) or button (`button` with `attrs.url` and `attrs.text`) block at a top-level index of an existing draft. No other attributes are invented. The new nodes are spliced into the original JSON, so text, links, marks, paywalls, footnotes and unrecognized nodes keep their exact bytes. The plan previews each node, its side of the paywall and bounded neighboring text. Indexes past the end or inside a footnote run fail closed with `unsafe_block_insert`. The receipt binds the body, the inserts and the payload. Embedded posts and mentions are preserved but not created, because their editor shapes are unverified. Live editor rendering of API-written blocks is not yet verified; see [draft changes](docs/draft-changes.md#editor-verification).
 - `plan_draft_update`, `update_draft` and `drafts plan/apply` change [draft settings](docs/draft-changes.md#change-draft-settings) (#244): `slug`, `seo_title`, `seo_description`, `social_title`, `social_description`, `cover_image`, `comment_permissions` and `comment_sort`. They map to the upstream keys `slug`, `search_engine_title`, `search_engine_description`, `social_title`, `description`, `cover_image`, `write_comment_permissions` and `default_comment_sort`. Each requested setting gets a bounded before/after preview, a receipt binding and an exact readback check. `null` clears a text override or the cover; omission leaves it untouched. The PUT carries only the requested keys. `cover_image` must already be a Substack-hosted HTTPS URL (use `upload_image` first); other URLs within the length limit fail with `unhosted_cover_image` before any read. A requested setting the draft does not return fails with `setting_not_returned`.
@@ -29,18 +33,22 @@ and the git tag history (`v0.1.0`–`v0.5.0`).
 - `restack` and reader research share one reader transport (`substack.sid` only, `https://substack.com` only, fixed `/api/v1` paths). Requests are unchanged.
 - The subscriber export CSV formula guard also prefixes text cells that start with a
   line feed, or with whitespace before `=`, `+`, `-` or `@`.
-- The receipt baseline now also fingerprints these settings when the draft returns them. A concurrent change to any of them makes apply fail with `stale_draft`. A plan made before upgrading can fail the same way; plan again.
+- The receipt baseline now also fingerprints the new draft settings listed above when the draft returns them. A concurrent change to any of them makes apply fail with `stale_draft`. A plan made before upgrading can fail the same way; plan again.
 - Local archive and history tools (#227) return failures as JSON `{code, message}` with stable codes: `publication_changed`, `newer_sync_committed`, `concurrent_sync`, `storage_not_private`, `fts5_unavailable`, `invalid_input`, or a per-tool fallback (`sync_failed`, `archive_unavailable`, `comparison_unavailable`, `history_unavailable`). Previously each tool returned one generic message for all of these. See [Failure codes](docs/publication-memory.md#failure-codes).
 - `release-state.mjs verify-npm` waits up to four minutes, with backoff, for npm to serve a just-published version. Before, it gave up after about four seconds. Registry and GitHub verification keep the short window.
 - `npm test` runs with a suite-wide offline guard (#225). Any unstubbed `fetch` to a host other than loopback is refused and fails the test, even if the code under test swallows the rejection.
 
 ### Fixed
+- Feedback logging checks the byte limit on the same file handle used for append (#235).
 - `text_edit_previews` context (#229) no longer splits a surrogate pair at the 48-unit window edge. Before, strict JSON parsers could reject the lone surrogate. The payload sent to Substack was never affected.
 - One post body over 2,000,000 UTF-16 units, 100,000 HTML nodes or 200 levels of nesting is now stored as unavailable text (#227). Before, it aborted body indexing for the whole page.
 - Two syncs of the same page in the same millisecond now report `concurrent_sync` instead of a generic failure (#227). The losing call still commits nothing.
 - An unknown publication key in `SUBSTACK_VOICE_PROFILES` (#226) now says so. Before, it failed with the misleading "Check the path…" message. The new message doesn't echo the key or path.
 - Top-level `--help` lists the `voice` command and `drafts check` (#226).
 - A timing-dependent login test that failed intermittently on Windows no longer depends on a 50 ms wall-clock window.
+
+### Security
+- Updated the locked Cloudflare development dependencies to resolve four npm advisories. Cloud development now requires Node.js 22.19.0 or newer. The installed server's runtime requirement is unchanged.
 
 ## [1.6.0] - 2026-12-13
 

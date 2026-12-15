@@ -31,7 +31,7 @@ local indexes and observations. See [storage details](docs/publication-memory.md
 | --- | --- | --- |
 | The Substack publication you configure | MCP tool calls, and CLI commands that read or write Substack data (`status`, `--help` and other local commands make no request) | Your Substack session cookie and the request needed for that operation: reading posts, drafts, statistics or subscribers; creating or updating drafts; uploading images; publishing Notes; posting explicitly consented public comments; adding consented free subscribers |
 | `https://substack.com` | Experimental `restack` live calls only, with separately configured reader credentials and exact per-call consent | Reader `substack.sid`, identity check, selected target ID and one profile-feed readback. This cookie is never forwarded to publications or anonymous public-reader tools |
-| `https://substack.com` | Opt-in reader research tool calls (`SUBSTACK_READER_RESEARCH=1`, local stdio only) | Reader `substack.sid` and one GET per call for your subscriptions, inbox, "for-you" feed or a post by ID. Nothing is written upstream or stored locally |
+| `https://substack.com` | Opt-in reader research tool calls (`SUBSTACK_READER_RESEARCH=1`, local stdio only) | Reader `substack.sid` and one GET per call for your subscriptions, inbox, "for-you" feed or a post by ID. The server requests no mutation and stores no results locally. Substack may record views |
 | The public page of your publication, and any host it redirects to | The subscriber-count read, when Substack's API does not return a count | A plain HTTPS request with no cookie or credential. Up to 3 HTTPS redirects are followed, including to other hosts |
 | `substack.com`, your publication, and whatever those pages load | `substack-mcp login` only | You sign in through a local browser window, which behaves like any browser: it follows the pages' redirects and loads the resources they request, including third-party hosts. The resulting session cookie for your publication is saved locally |
 | The image host you name, and any host it redirects to | `upload_image` with `image_url` only | A plain HTTPS download request, with no Substack cookie or credential. Up to 3 HTTPS redirects are followed, including to other hosts; private and reserved network addresses are refused. The image is then uploaded to Substack's CDN, where anyone with the returned link can fetch it |
@@ -79,12 +79,12 @@ client and its model provider. [Reader research](docs/reader-research.md).
   file is owner-only (mode 0600); on Windows it inherits the folder's access rules,
   so choose a private folder. UNC and `//host/share` paths are refused, but mapped
   drives, network mounts and synced folders cannot be detected, so name a file on a
-  local disk outside any sync service. It prints counts and the run's settings, never
-  subscriber values; a free-text search term is reported only as `redacted`.
+  local disk outside any sync service. The summary includes counts, columns, the file path, purpose
+  and filter settings. It omits subscriber rows and replaces the search term with `redacted`.
   With `SUBSTACK_SUBSCRIBER_EXPORT_TOOL=1` and a private `SUBSTACK_SUBSCRIBER_EXPORT_DIR`, a local stdio server adds the
   `export_subscribers` tool, which writes the same file and returns only that
   summary to your MCP client. The client still sees the arguments you or your
-  assistant pass, including the path and purpose. See [subscriber export](docs/subscriber-export.md).
+  assistant pass, including the path and purpose, and may retain them in transcripts. See [subscriber export](docs/subscriber-export.md).
 - **Agent feedback (opt-in).** With `SUBSTACK_AGENT_FEEDBACK=1` on stdio,
   `send_feedback` reports and a call log (tool name, optional intent, outcome,
   duration; never other arguments or results) are written to the MCP home directory's

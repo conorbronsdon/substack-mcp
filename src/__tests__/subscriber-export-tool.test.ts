@@ -139,7 +139,7 @@ describe("export_subscribers is opt-in and stdio-only", () => {
 });
 
 describe("export_subscribers", () => {
-  it("writes the CSV and returns counts only, with progress that carries no rows", async () => {
+  it("writes the CSV and returns a summary without subscriber rows, with progress that carries no rows", async () => {
     replay();
     const dir = await scratch(), path = join(dir, "out.csv");
     const c = await connect();

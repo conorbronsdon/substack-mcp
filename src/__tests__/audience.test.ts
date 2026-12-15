@@ -36,7 +36,7 @@ it("counts both UTC endpoints and rejects tomorrow", () => {
 });
 it("normalizes known labels and drops free text", async () => {
   const result = await audienceReport({report:"unsubscribes"}, async () => ({rows:[
-    {reason:"Too many emails",count:1}, {reason:"example comment",count:2}
+    {reason:"Too many emails",count:1}, {reason:"example comment",count:1}, {reason:null,count:1}
   ]}));
   expect(result.rows).toEqual([{reason:"too_many_emails",count:1},{reason:"unclassified",count:2}]);
 });

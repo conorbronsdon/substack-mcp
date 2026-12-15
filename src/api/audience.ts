@@ -44,7 +44,7 @@ function safeReason(raw: string | null) {
 const byReason = z.object({ reason: z.string().nullable(), count });
 const daily = z.object({ date, count });
 const referral = z.object({ referrals: count });
-const attribution = z.object({ label: short, subs_count: count, pct_time_window_total: numeric });
+const attribution = z.object({ label: short.transform(s => /^[A-Za-z][A-Za-z &-]{0,70}$/.test(s) ? s : "unclassified"), subs_count: count, pct_time_window_total: numeric });
 
 function points(raw: unknown, kind: string) {
   const data = series.parse(raw);
@@ -71,11 +71,17 @@ function project(kind: typeof reports[number], raw: unknown): z.output<typeof ro
     }
     case "retention_summary": return z.object({ rates: z.array(rate) }).parse(raw).rates;
     case "retention": return Object.values(z.object({ cohortStats: z.record(z.string(), z.array(cohort)) }).parse(raw).cohortStats).flat();
-    case "unsubscribes": return z.object({ rows: z.array(byReason) }).parse(raw).rows.map(({reason, count}) =>
-      ({ reason: safeReason(reason), count }));
+    case "unsubscribes": {
+      const totals = new Map<string, number>();
+      for (const item of z.object({ rows: z.array(byReason) }).parse(raw).rows) {
+        const key = safeReason(item.reason);
+        totals.set(key, count.parse((totals.get(key) ?? 0) + item.count));
+      }
+      return Array.from(totals, ([reason, count]) => ({ reason, count }));
+    }
     case "unsubscribes_timeseries": return z.object({ rows: z.array(daily) }).parse(raw).rows;
     case "referrals_summary": return [z.object({ gifts_sent: count, gifts_accepted: count, gifts_converted: count }).parse(raw)];
-    case "referrals_leaderboard": return z.object({ rows: z.array(referral) }).parse(raw).rows.map((r,i) => ({ rank: i+1, referrals: r.referrals }));
+    case "referrals_leaderboard": return z.object({ rows: z.array(referral) }).parse(raw).rows.map((r,i) => ({ position_in_response: i+1, referrals: r.referrals }));
     case "network_attribution": return z.object({ rows: z.array(attribution) }).parse(raw).rows;
     case "paid_growth": return [z.object({ growth_rate: numeric, period_length: count, period: short, total_new_subs: count, num_expirations: count }).parse(raw)];
     case "arr_timeseries": return points(raw, "arr");
@@ -117,7 +123,7 @@ export async function audienceReport(input: Input, read: Read) {
   const raw = await read(path);
   const units = report === "arr_timeseries" ? "ARR as reported, currency and scale unspecified" :
     "Counts, months and rates as reported. No rate scaling or denominator assumed.";
-  const limitations = "Only returned rows are counted. No missing observations are filled. Referral identities and free-text unsubscribe reasons are excluded.";
+  const limitations = "Only returned rows are counted. No missing observations are filled. Referral positions follow response order. Network labels come from Substack. Summary rows with zero activity are available observations. US locations are a subset of global locations. Retention requests a 12-month horizon.";
   try {
     const all = project(report, raw);
     const rows = report.endsWith("_timeseries") ? all.slice(-limit) : all.slice(0, limit);

@@ -13,10 +13,12 @@ response shape, which means the data could not be interpreted.
 | retention_summary | Rates by month since signup |
 | retention | Cohort, interval and months since signup with counts and retention |
 | unsubscribes, unsubscribes_timeseries | Aggregate reasons or counts by date |
-| referrals_summary, referrals_leaderboard | Gifts and anonymized referral counts by rank |
+| referrals_summary, referrals_leaderboard | Gifts and anonymized referral counts in response order |
 | network_attribution | Subscription counts and reported shares over 90 days |
 | paid_growth | New subscriptions, expirations and growth in the reported period |
 | subscribers_timeseries, followers_timeseries, arr_timeseries | Dashboard observations in upstream order |
+
+Retention always requests a 12-month follow-up horizon for the selected cohorts. Network category labels are upstream text. US locations are included in global counts. Summary rows with zero counts are still reported.
 
 Retention defaults to the last 365 UTC days and churn to 30. Both accept
 `from_date` and `to_date` together, for example 2026-01-01 and 2026-01-31.

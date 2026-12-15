@@ -870,6 +870,157 @@ exports[`stable output contracts > classifies any public schema drift as potenti
     },
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "from_date": {
+          "description": "UTC start for retention and unsubscribes only. Supply both dates or neither.",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "type": "string",
+        },
+        "limit": {
+          "default": 100,
+          "description": "Maximum projected rows. Overlap accepts at most 100.",
+          "maximum": 500,
+          "minimum": 1,
+          "type": "integer",
+        },
+        "publication": {
+          "description": "Which publication to operate on. One of: first (First), second (Second).",
+          "enum": [
+            "first",
+            "second",
+          ],
+          "type": "string",
+        },
+        "report": {
+          "enum": [
+            "audience_overlap",
+            "audience_locations",
+            "retention",
+            "retention_summary",
+            "unsubscribes",
+            "unsubscribes_timeseries",
+            "referrals_summary",
+            "referrals_leaderboard",
+            "network_attribution",
+            "paid_growth",
+            "subscribers_timeseries",
+            "followers_timeseries",
+            "arr_timeseries",
+          ],
+          "type": "string",
+        },
+        "to_date": {
+          "description": "Inclusive UTC end. At most 366 days.",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "type": "string",
+        },
+      },
+      "required": [
+        "report",
+        "publication",
+      ],
+      "type": "object",
+    },
+    "name": "get_audience_report",
+    "outputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "limitations": {
+          "type": "string",
+        },
+        "publication": {
+          "type": "string",
+        },
+        "report": {
+          "enum": [
+            "audience_overlap",
+            "audience_locations",
+            "retention",
+            "retention_summary",
+            "unsubscribes",
+            "unsubscribes_timeseries",
+            "referrals_summary",
+            "referrals_leaderboard",
+            "network_attribution",
+            "paid_growth",
+            "subscribers_timeseries",
+            "followers_timeseries",
+            "arr_timeseries",
+          ],
+          "type": "string",
+        },
+        "returned": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer",
+        },
+        "rows": {
+          "items": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "maxLength": 250,
+                  "minLength": 1,
+                  "type": "string",
+                },
+                {
+                  "type": "number",
+                },
+                {
+                  "type": "null",
+                },
+              ],
+            },
+            "propertyNames": {
+              "type": "string",
+            },
+            "type": "object",
+          },
+          "maxItems": 500,
+          "type": "array",
+        },
+        "status": {
+          "enum": [
+            "available",
+            "empty",
+            "unsupported_shape",
+          ],
+          "type": "string",
+        },
+        "truncated": {
+          "type": "boolean",
+        },
+        "units": {
+          "type": "string",
+        },
+        "window": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "publication",
+        "report",
+        "window",
+        "units",
+        "rows",
+        "returned",
+        "truncated",
+        "status",
+        "limitations",
+      ],
+      "type": "object",
+    },
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+    },
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
       "properties": {
         "draft_id": {
           "description": "The draft ID to retrieve",
@@ -8548,6 +8699,148 @@ exports[`stable output contracts > classifies any public schema drift as potenti
         "source_sha256",
         "unsupported_nodes",
         "preflight",
+        "limitations",
+      ],
+      "type": "object",
+    },
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+    },
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "from_date": {
+          "description": "UTC start for retention and unsubscribes only. Supply both dates or neither.",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "type": "string",
+        },
+        "limit": {
+          "default": 100,
+          "description": "Maximum projected rows. Overlap accepts at most 100.",
+          "maximum": 500,
+          "minimum": 1,
+          "type": "integer",
+        },
+        "report": {
+          "enum": [
+            "audience_overlap",
+            "audience_locations",
+            "retention",
+            "retention_summary",
+            "unsubscribes",
+            "unsubscribes_timeseries",
+            "referrals_summary",
+            "referrals_leaderboard",
+            "network_attribution",
+            "paid_growth",
+            "subscribers_timeseries",
+            "followers_timeseries",
+            "arr_timeseries",
+          ],
+          "type": "string",
+        },
+        "to_date": {
+          "description": "Inclusive UTC end. At most 366 days.",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "type": "string",
+        },
+      },
+      "required": [
+        "report",
+      ],
+      "type": "object",
+    },
+    "name": "get_audience_report",
+    "outputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "limitations": {
+          "type": "string",
+        },
+        "publication": {
+          "type": "string",
+        },
+        "report": {
+          "enum": [
+            "audience_overlap",
+            "audience_locations",
+            "retention",
+            "retention_summary",
+            "unsubscribes",
+            "unsubscribes_timeseries",
+            "referrals_summary",
+            "referrals_leaderboard",
+            "network_attribution",
+            "paid_growth",
+            "subscribers_timeseries",
+            "followers_timeseries",
+            "arr_timeseries",
+          ],
+          "type": "string",
+        },
+        "returned": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer",
+        },
+        "rows": {
+          "items": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "maxLength": 250,
+                  "minLength": 1,
+                  "type": "string",
+                },
+                {
+                  "type": "number",
+                },
+                {
+                  "type": "null",
+                },
+              ],
+            },
+            "propertyNames": {
+              "type": "string",
+            },
+            "type": "object",
+          },
+          "maxItems": 500,
+          "type": "array",
+        },
+        "status": {
+          "enum": [
+            "available",
+            "empty",
+            "unsupported_shape",
+          ],
+          "type": "string",
+        },
+        "truncated": {
+          "type": "boolean",
+        },
+        "units": {
+          "type": "string",
+        },
+        "window": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "publication",
+        "report",
+        "window",
+        "units",
+        "rows",
+        "returned",
+        "truncated",
+        "status",
         "limitations",
       ],
       "type": "object",

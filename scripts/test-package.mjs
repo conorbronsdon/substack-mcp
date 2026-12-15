@@ -19,7 +19,7 @@ const npm = (args, cwd) => execFileSync(process.execPath, [process.env.npm_execp
   env: Object.fromEntries(Object.entries(process.env).filter(([key]) => key.toLowerCase() !== 'npm_config_allow_scripts')),
 });
 const requiredFiles = ['package.json', 'server.json', 'README.md', 'LICENSE', 'CHANGELOG.md',
-  'docs/calendar-sync.md', 'docs/cloud-calendar-sync.md', 'docs/subscribers.md', 'docs/subscriber-step-up.md', 'docs/subscriber-export.md', 'docs/subscriber-export-design.md', 'docs/authoring.md', 'docs/export.md', 'docs/analytics-rankings.md', 'docs/analytics-to-draft.md', 'docs/editorial.md', 'docs/remote-images.md', 'docs/draft-changes.md',
+  'docs/calendar-sync.md', 'docs/cloud-calendar-sync.md', 'docs/subscribers.md', 'docs/subscriber-step-up.md', 'docs/subscriber-export.md', 'docs/subscriber-export-design.md', 'docs/authoring.md', 'docs/export.md', 'docs/analytics-rankings.md', 'docs/audience.md', 'docs/analytics-to-draft.md', 'docs/editorial.md', 'docs/remote-images.md', 'docs/draft-changes.md',
   'docs/workflow.md', 'docs/tool-contract.md', 'docs/draft-tags.md', 'docs/plugins.md', 'docs/containers.md',
   'docs/compatibility.md', 'docs/compatibility-report.md', 'docs/release-checklist.md', 'docs/distribution.md', 'docs/typescript-api.md', 'docs/reader-sessions.md', 'docs/reader-research.md', 'docs/community-writes.md', 'docs/operator-cli.md', 'docs/http-transport.md', 'docs/publication-memory.md', 'docs/agent-feedback.md', 'docs/errors.md', 'dist/index.js', 'dist/login.js'];
 let transport;
@@ -229,7 +229,7 @@ try {
   assert.equal(client.getServerVersion()?.version, pkg.version, 'MCP handshake version must match npm');
   const { tools } = await client.listTools({}, { timeout: 10_000 });
   assertExpectedTools(tools);
-  assert.equal(tools.filter(tool => tool.outputSchema).length, 35, "Object tools must advertise output schemas");
+  assert.equal(tools.filter(tool => tool.outputSchema).length, 36, "Object tools must advertise output schemas");
   for (const tool of tools) assert.equal(typeof tool.annotations?.readOnlyHint, 'boolean', `Missing annotation: ${tool.name}`);
   for (const [name, arguments_] of [
     ['create_post_comment', { account_user_id: 1, post_id: 42, body: 'Example comment' }],

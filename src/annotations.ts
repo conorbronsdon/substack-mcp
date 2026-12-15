@@ -70,6 +70,7 @@ export const TOOL_KINDS = {
   get_post_tags: "read",
   rank_posts: "read",
   get_publication_stats: "read",
+  get_audience_report: "read",
   get_growth_sources: "read",
   list_incoming_recommendations: "read",
   list_outgoing_recommendations: "read",

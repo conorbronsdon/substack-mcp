@@ -316,6 +316,7 @@ authoritative wording.
 | `get_post_analytics` | Get a published post's stats (views, opens, signups, subscribes, reactions) by ID |
 | `rank_posts` | [Rank posts](docs/analytics-rankings.md) by views, opens, sends, rates, signups, subscribes, estimated value or date, keeping null and missing values distinct |
 | `get_publication_stats` | [Read dashboard summary and ranged publication metrics](docs/analytics-rankings.md), with missing and unavailable states |
+| `get_audience_report` | [Read aggregate audience, retention, churn, referral and growth reports](docs/audience.md) |
 | `get_growth_sources` | [Read bounded growth source attribution](docs/analytics-rankings.md) and optional events |
 | `list_incoming_recommendations` | [List publications that recommend yours](docs/analytics-rankings.md#recommendations), with start date, active state and dashboard-attributed subscribers |
 | `list_outgoing_recommendations` | List whom your publication recommends (can be partial). This is not who recommends it; use `list_incoming_recommendations` for that |

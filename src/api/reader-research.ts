@@ -42,7 +42,7 @@ const upstreamInboxItem = z.object({ post_id: id, publication_id: id.nullish(), 
 const rows = z.array(z.unknown()).max(UPSTREAM_ROWS_MAX);
 const subscriptionsPage = z.object({ items: rows.optional(), subscriptions: rows.optional(), publications: rows.optional(),
   nextCursor: upstreamCursor, more: z.boolean().nullish() })
-  .refine(value => value.items !== undefined || value.subscriptions !== undefined || value.publications !== undefined);
+  .refine(value => value.items !== undefined || value.subscriptions !== undefined);
 const inboxPage = z.object({ posts: rows, publications: rows.optional(), inboxItems: rows.optional(),
   nextCursor: upstreamCursor, more: z.boolean().nullish() });
 const feedPage = z.object({ items: rows, nextCursor: upstreamCursor });
@@ -151,7 +151,7 @@ export class ReaderResearch {
     const page = parse(subscriptionsPage, await this.get(`/api/v1/subscriptions/all/v2?${params}`, LIST_BYTES));
     const pubs = each(upstreamPublication, page.publications);
     const byId = new Map(pubs.parsed.map(p => [p.id, p]));
-    let skipped = page.subscriptions ? 0 : pubs.skipped;
+    let skipped = 0;
     let projected: z.output<typeof subscriptionsOutput>["subscriptions"];
     if (page.items) {
       projected = [];
@@ -166,17 +166,17 @@ export class ReaderResearch {
         projected.push({ publication: publicationRefOf(pub)!, membership_state: subscription.membership_state ?? null,
           subscribed_at: subscription.created_at ?? null });
       }
-    } else if (page.subscriptions) {
-      const subs = each(upstreamSubscription, page.subscriptions);
+    } else {
+      const subs = each(upstreamSubscription, page.subscriptions ?? []);
       skipped += subs.skipped;
       projected = [];
       for (const s of subs.parsed) {
+        if (s.publication && s.publication_id != null && s.publication.id !== s.publication_id) { skipped++; continue; }
         const ref = publicationRefOf(s.publication ?? (s.publication_id != null ? byId.get(s.publication_id) : undefined));
         if (!ref) { skipped++; continue; }
         projected.push({ publication: ref, membership_state: s.membership_state ?? null, subscribed_at: s.created_at ?? null });
       }
-    } else {
-      projected = pubs.parsed.map(p => ({ publication: publicationRefOf(p)!, membership_state: null, subscribed_at: null }));
+
     }
     const { kept, omitted } = bound(projected, input.limit);
     const next_cursor = page.nextCursor || null;
@@ -193,6 +193,7 @@ export class ReaderResearch {
     const posts = each(upstreamPost, page.posts);
     const pubs = each(upstreamPublication, page.publications);
     const postById = new Map(posts.parsed.map(p => [p.id, p]));
+    if (postById.size !== posts.parsed.length) invalid();
     const pubById = new Map(pubs.parsed.map(p => [p.id, p]));
     let skipped = posts.skipped;
     // Inbox items carry ordering and read/saved state; without them, state is unknown (null).
@@ -203,11 +204,20 @@ export class ReaderResearch {
       entries.push(...items.parsed);
     }
     const seen = new Set(entries.map(item => item.post_id));
-    for (const post of posts.parsed) {
-      if (!seen.has(post.id)) entries.push({ post_id: post.id, publication_id: post.publication_id });
+    if (seen.size !== entries.length) invalid();
+    const partial = !!page.inboxItems?.length && posts.parsed.some(post => !seen.has(post.id));
+    if (partial || !entries.length) {
+      const metadata = new Map(entries.map(entry => [entry.post_id, entry]));
+      entries.length = 0;
+      for (const post of posts.parsed) {
+        entries.push(metadata.get(post.id) ?? { post_id: post.id, publication_id: post.publication_id });
+        metadata.delete(post.id);
+      }
+      entries.push(...metadata.values());
     }
     const projected = entries.map(entry => {
       const post = postById.get(entry.post_id);
+      if (entry.publication_id != null && post?.publication_id != null && entry.publication_id !== post.publication_id) invalid();
       const pubId = entry.publication_id ?? post?.publication_id ?? null;
       return { post_id: entry.post_id, title: post?.title ?? null, subtitle: post?.subtitle ?? null,
         url: post?.canonical_url ?? null, post_date: post?.post_date ?? null, audience: post?.audience ?? null,
@@ -222,7 +232,7 @@ export class ReaderResearch {
     const last = kept.at(-1)?.inbox_date ?? null;
     const tail = upstreamInboxItem.extend({ content_date: cursor }).safeParse(page.inboxItems?.at(-1));
     const candidate = page.more && tail.success && !omitted ? tail.data.content_date : last;
-    const derived = !upstream && (omitted > 0 || page.more !== false && (page.more || full)) && candidate !== null && cursor.safeParse(candidate).success ? candidate : null;
+    const derived = !partial && !skipped && !upstream && (omitted > 0 || page.more !== false && (page.more || full)) && candidate !== null && cursor.safeParse(candidate).success ? candidate : null;
     return inboxOutput.parse({ limit: input.limit, returned: kept.length, truncated: omitted > 0, omitted_rows: omitted,
       skipped_rows: skipped, items: kept, next_after: upstream ?? derived,
       continuation: upstream ? "upstream_cursor" : derived ? "last_item_date_unverified" : "none",

@@ -179,7 +179,7 @@ describe("list_reader_subscriptions", () => {
   });
 
   it("reports unknown continuation when upstream omits it, and fails closed on an unexpected shape", async () => {
-    http(url => url.searchParams.get("limit") === "1" ? { unexpected: true } : { publications: [pub(4)] });
+    http(url => url.searchParams.get("limit") === "1" ? { publications: [pub(4)] } : { subscriptions: [{ publication_id: 4 }], publications: [pub(4)] });
     const c = await connected();
     try {
       const page = data(await c.client.callTool({ name: "list_reader_subscriptions", arguments: {} }));
@@ -246,7 +246,30 @@ describe("list_reader_inbox", () => {
       expect(page.has_more).toBeNull();
     } finally { await c.close(); }
   });
-  it("prefers an upstream cursor and upstream more flag", async () => {
+  it("preserves post order without guessing a cursor across partial metadata", async () => {
+    http(() => ({ posts: [post(1), post(2), post(3)], inboxItems: [{ post_id: 2 }] }));
+    const c = await connected();
+    try {
+      const page = data(await c.client.callTool({ name: "list_reader_inbox", arguments: { limit: 2 } }));
+      expect(page).toMatchObject({ items: [{ post_id: 1 }, { post_id: 2 }], truncated: true, next_after: null });
+    } finally { await c.close(); }
+  });
+  it.each([[{ post_id: 1 }, { post_id: 1 }], [{ post_id: 1, publication_id: 8 }]].map(inboxItems => ({ inboxItems })))("rejects inconsistent metadata %j", async ({ inboxItems }) => {
+    http(() => ({ posts: [post(1, { publication_id: 9 })], inboxItems }));
+    const c = await connected();
+    try {
+      expect(failure(await c.client.callTool({ name: "list_reader_inbox", arguments: {} })).body.code).toBe("invalid_upstream_response");
+    } finally { await c.close(); }
+  });
+  it("prefers the upstream cursor when more rows are available", async () => {
+    http(() => ({ posts: [post(1)], nextCursor: "example-after", more: true }));
+    const c = await connected();
+    try {
+      const page = data(await c.client.callTool({ name: "list_reader_inbox", arguments: {} }));
+      expect(page).toMatchObject({ next_after: "example-after", continuation: "upstream_cursor", has_more: true });
+    } finally { await c.close(); }
+  });
+  it("honors more false even with an upstream cursor", async () => {
     http(() => ({ posts: [post(1)], nextCursor: "example-after", more: false }));
     const c = await connected();
     try {

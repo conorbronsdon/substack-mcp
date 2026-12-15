@@ -20,6 +20,12 @@ describe("rankPosts", () => {
     const result = await rankPosts({ metric: "clicks" }, async () => ({ total: 1, rows: [row(1)] }));
     expect(result.rows[0]).toMatchObject({ value_state: "absent", metrics: { clicked: 5, clicks: null } });
   });
+  it("does not fill clicked from clicks when clicked is absent", async () => {
+    const input = { ...withoutMetrics(1), clicks: 2, video_views: null, downloads_day30: 0 };
+    const result = await rankPosts({ metric: "clicks" }, async () => ({ total: 1, rows: [input] }));
+    expect(result.rows[0].metrics).toMatchObject({ clicks: 2, clicked: null });
+    expect(result.rows[0].absent_metrics).toEqual(RANK_ROW_METRICS.filter(name => !Object.hasOwn(input, name)));
+  });
   it.each(["restacks", "likes", "shares", "subscribers_finished_post", "clicks", "engagement_rate", "signups_within_1_day", "delivered", "opens", "unique_engagements"] as const)("ranks %s and compares optional metrics on the same page", async metric => {
     const result = await rankPosts({ metric }, async path => {
       expect(path).toContain("order_by=" + metric + "&");
@@ -56,7 +62,7 @@ describe("rankPosts", () => {
     expect(result.rows.map(r => r.rank)).toEqual([1, 2, 3, 4, 5]);
     expect(result.unreported_in_page).toBe(2);
     expect(result.rows[3].absent_metrics).toEqual([...RANK_ROW_METRICS]);
-    expect(result.rows[1].absent_metrics).not.toContain("open_rate");
+    expect(result.rows[1].absent_metrics).toEqual(RANK_ROW_METRICS.filter(name => !Object.hasOwn(rows[1], name)));
     expect(result.semantics).toMatch(/null rates among numeric rows/);
     expect(result.semantics).toMatch(/Neither is zero/);
   });

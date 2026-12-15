@@ -23,17 +23,20 @@ sizes above 20.
 
 ## Comparing performance
 
-On December 14, 2026, a read-only check found distinct numeric values in both
-sort directions for the ten additional keys from restacks through unique
-engagements. A request for 21 rows still returned HTTP 400. Each page also
+On December 14, 2026, a read-only check requested each of the ten
+additional keys in both directions. For each key, the reported numeric
+values on the sampled pages included distinct values and were nondecreasing
+for ascending requests and nonincreasing for descending requests. This
+checks the requested field itself. For example, a clicks request was
+checked against clicks and an opens request against opens. It does not verify the placement of missing values. A request for 21 rows still returned HTTP 400. Each page also
 projects the dashboard counts for queued and dropped emails, complaints,
 free trials, upgrades, unsubscribes within one day, video views and
 minutes, and podcast downloads at 7, 30 and 90 days when available.
 The metrics object now has 39 fields. Clients should accept new metric names
-in both the row and the lists of absent or unreported metrics.
+in each row's `metrics` object and `absent_metrics` list. The page field
+`unreported_in_page` counts rows with a null or absent ranking value.
 
-For example, rank by views and compare `downloads_day30` within those same
-20 posts. This does not establish a global download ranking. Never treat
+For example, set `limit: 20`, rank by views and compare `downloads_day30` within that page. This does not establish a global download ranking. Never treat
 absent metrics as zero.
 
 The 25 additional row metrics are shares, subscribers_finished_post, clicks,
@@ -66,7 +69,7 @@ Each row has its `rank` (position from `offset + 1`), `post_id`, `title`,
 
 Rows keep Substack's order; nothing is re-sorted. Checked on September 14, 2026 for the original nine keys and December 14 for the ten additional keys:
 
-- Numeric values are correctly ordered in both directions for every accepted metric.
+- Reported values were ordered by the requested key in both directions on the sampled pages.
 - For the original count keys, missing values came last in descending order and first in ascending order. Missing-value placement for the additional keys is unverified.
 - For `open_rate`, `engagement_rate` and `click_through_rate`, rows with a `null` rate may appear
   among the numeric rows, not at one end. Treat those positions as unranked.

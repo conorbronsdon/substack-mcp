@@ -736,6 +736,12 @@ Built and maintained by [Conor Bronsdon](https://github.com/conorbronsdon) for t
 - [gsc-mcp](https://github.com/conorbronsdon/gsc-mcp): query search performance, keywords, and sitemaps in Google Search Console
 - [podcast-benchmark](https://github.com/conorbronsdon/podcast-benchmark): benchmark a show against its peers using only public data
 
+**Writing tools** (run them on a post before `create_draft`; the post still lands as a draft for you to review):
+- [write-like-me](https://github.com/conorbronsdon/write-like-me): build a voice profile from your own writing, then draft and check posts against it
+- [avoid-ai-writing](https://github.com/conorbronsdon/avoid-ai-writing): audit and rewrite AI writing patterns; its validator warns when a rewrite drops a negation, hedge or approximation, or changes a figure
+- [avoid-ai-writing-mcp](https://github.com/conorbronsdon/avoid-ai-writing-mcp): the avoid-ai-writing detector as a local MCP server
+- [fact-check](https://github.com/conorbronsdon/fact-check): list every checkable claim in a draft and check each one against primary sources; it flags and never edits
+
 ---
 
 ## Disclaimer

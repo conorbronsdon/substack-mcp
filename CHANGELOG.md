@@ -8,6 +8,12 @@ and the git tag history (`v0.1.0`–`v0.5.0`).
 
 ## [Unreleased]
 
+### Added
+- Opt-in [reader research](docs/reader-research.md) for local stdio (#248). `SUBSTACK_READER_RESEARCH=1` with the separate reader credential (`SUBSTACK_READER_SESSION_TOKEN`, `SUBSTACK_READER_USER_ID`) adds four read-only tools: `list_reader_subscriptions`, `list_reader_inbox` (read, saved and archived state), `get_reader_notes_feed` and `get_reader_post`. Each call is one bounded GET to `substack.com`; pages are capped at 50 rows with explicit truncation, and post bodies are opt-in plain text capped at 100000 characters. Reader and publication sessions never mix, there is no `publication` parameter, and the default catalog is unchanged. Upstream field shapes beyond the documented keys are not yet live-verified.
+
+### Changed
+- `restack` and reader research share one reader transport (`substack.sid` only, `https://substack.com` only, fixed `/api/v1` paths). Requests are unchanged.
+
 ## [1.6.0] - 2026-12-13
 
 ### Added

@@ -218,7 +218,7 @@ export class ReaderResearch {
     const upstream = page.nextCursor || null;
     const full = entries.length >= input.limit;
     const last = kept.at(-1)?.inbox_date ?? null;
-    const tail = z.object({ content_date: cursor }).safeParse(page.inboxItems?.at(-1));
+    const tail = upstreamInboxItem.extend({ content_date: cursor }).safeParse(page.inboxItems?.at(-1));
     const candidate = page.more && tail.success && !omitted ? tail.data.content_date : last;
     const derived = !upstream && page.more !== false && (page.more || full) && candidate !== null && cursor.safeParse(candidate).success ? candidate : null;
     return inboxOutput.parse({ limit: input.limit, returned: kept.length, truncated: omitted > 0, omitted_rows: omitted,

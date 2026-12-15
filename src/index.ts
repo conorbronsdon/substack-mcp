@@ -154,7 +154,7 @@ async function main() {
 
   // Reader research is a separate, opt-in surface over the reader credential only.
   const readerResearch = process.env.SUBSTACK_READER_RESEARCH === "1";
-  if (readerResearch && !community.reader) {
+  if (readerResearch && process.env.MCP_TRANSPORT !== "http" && !community.reader) {
     throw new Error("SUBSTACK_READER_RESEARCH=1 requires SUBSTACK_READER_SESSION_TOKEN and SUBSTACK_READER_USER_ID. No publication-session fallback is allowed.");
   }
 

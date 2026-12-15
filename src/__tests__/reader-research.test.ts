@@ -65,7 +65,7 @@ describe("reader research catalog", () => {
       const tools = (await c.client.listTools()).tools.filter(t => (READER_TOOL_NAMES as readonly string[]).includes(t.name));
       expect(tools.map(t => t.name).sort()).toEqual([...READER_TOOL_NAMES].sort());
       for (const tool of tools) {
-        expect(tool.annotations).toEqual({ readOnlyHint: true, destructiveHint: false, openWorldHint: false });
+        expect(tool.annotations).toEqual({ readOnlyHint: true, destructiveHint: false, openWorldHint: true });
         expect(tool.outputSchema).toBeDefined();
         expect(Object.keys(tool.inputSchema.properties ?? {})).not.toContain("publication");
         expect(tool.description).toMatch(/READER account/);

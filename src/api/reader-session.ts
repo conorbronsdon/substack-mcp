@@ -22,7 +22,7 @@ export function readerSession(reader: ReaderCredential, userAgent?: string, time
   const validated = validateCredentials(READER_ORIGIN, reader.sessionToken, reader.userId);
   const cookie = `substack.sid=${reader.sessionToken};`;
   const request: ReaderRequest = (path, init = {}, maxBytes = MAX_JSON_BYTES) => {
-    if (!FIXED_PATH.test(path) || path.includes("//") || path.includes("..")) {
+    if (path.split("?")[0].includes("%") || !FIXED_PATH.test(path) || path.includes("//") || path.includes("..")) {
       return Promise.reject(new Error("Reader requests accept only fixed /api/v1 paths."));
     }
     return requestJson(`${READER_ORIGIN}${path}`, {

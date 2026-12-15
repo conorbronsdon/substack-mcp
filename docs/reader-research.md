@@ -85,14 +85,14 @@ side-effect registry or the output-contract snapshots.
   Substack omitted continuation metadata.
 - The inbox returns `next_after` and a `continuation` label:
   - `upstream_cursor`: Substack returned a cursor;
-  - `last_item_date_unverified`: no cursor was returned and the page was full,
+  - `last_item_date_unverified`: no cursor was returned and the page was full or indicated more items,
     so `next_after` is the last returned row's inbox date. This derivation is not
     live-verified and may repeat or skip rows;
   - `none`: no continuation is known.
 
 ## Read and saved state
 
-`read`, `saved` and `archived` come from the inbox item's `seen_at`, `saved_at`
+The post flags `is_viewed` and `is_saved` take priority when returned. Otherwise `read`, `saved` and `archived` come from the inbox item's `seen_at`, `saved_at`
 and `archived_at` fields: a timestamp is `true`, an explicit `null` is `false`,
 and a missing field is `null` (unknown). `read_at` and `saved_at` carry the
 timestamps.

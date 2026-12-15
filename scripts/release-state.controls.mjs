@@ -209,7 +209,8 @@ test('verification tolerates propagation with bounded read-only polling', async 
   }, 'verify-npm', sha, async ms => waits.push(ms)), complete);
   assert.equal(reads, 3); assert.deepEqual(waits, [1000, 3000]);
   reads = 0;
-  await assert.rejects(verifyWithPolling(async () => { reads++; return { ...complete, registry: true }; }, 'verify-registry', sha, async () => {}), /not yet verified/);
+  let elapsed = 0;
+  await assert.rejects(verifyWithPolling(async () => { reads++; elapsed += 2000; return { ...complete, registry: true }; }, 'verify-registry', sha, async ms => { elapsed += ms; }, { now: () => elapsed }), /not yet verified/);
   assert.equal(reads, 3);
   reads = 0;
   await assert.rejects(verifyWithPolling(async () => { reads++; return complete; }, 'verify', newerSha, async () => assert.fail('must not retry target mismatch')), /target changed/);

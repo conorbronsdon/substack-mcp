@@ -46,7 +46,7 @@ export type MemoryErrorCode = "publication_changed" | "newer_sync_committed" | "
 const memoryMessages: Record<MemoryErrorCode, string> = {
   publication_changed: "This local store is bound to a different publication ID than the one Substack now returns. Nothing was committed. Use a separate private MCP home for the other publication, or remove the memory directory to start over.",
   newer_sync_committed: "A newer sync already committed at least one post on this page. Nothing from this call was committed. Run the sync again to refresh.",
-  concurrent_sync: "Another sync wrote this page at the same moment or holds the local database. Nothing from this call was committed. Retry once the other sync finishes.",
+  concurrent_sync: "The database is busy or an observation already exists for this millisecond. Retry after a brief pause.",
   storage_not_private: "Local memory storage must be an owner-only directory (0700) holding owner-only regular files (0600). Restrict the permissions and retry.",
   fts5_unavailable: "This Node build's SQLite lacks FTS5, which the local archive needs. Use Node 22.13+ or 24 with built-in SQLite, or unset SUBSTACK_ARCHIVE.",
 };

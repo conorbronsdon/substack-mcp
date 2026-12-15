@@ -122,7 +122,7 @@ Messages never include paths, publication keys or upstream detail.
 |---|---|
 | `publication_changed` | The store is bound to a different publication ID than Substack now returns. Use a separate private MCP home, or reset as described below. |
 | `newer_sync_committed` | A later sync already committed a post on this page. Run the sync again. |
-| `concurrent_sync` | Another sync wrote the same page in the same millisecond, or holds the database lock. Retry. |
+| `concurrent_sync` | An observation with history enabled already exists for this post and millisecond, or the database is locked. Retry after a brief pause. |
 | `storage_not_private` | The memory directory or file isn't owner-only, or isn't a regular directory or file. |
 | `fts5_unavailable` | This Node build's SQLite lacks FTS5. Use a supported Node version or unset `SUBSTACK_ARCHIVE`. |
 | `invalid_input` | `include_bodies` was requested with a `limit` above 10. |

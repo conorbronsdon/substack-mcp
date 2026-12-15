@@ -164,7 +164,8 @@ export async function verifyWithPolling(inspect, command, expectedTarget, sleep 
     } catch (error) {
       if (command === 'plan' || !(error instanceof ReleaseStateError) || !error.retryable) throw error;
       const wait = pollDelay(attempt);
-      if (Math.max(waited, now() - start) + wait > budgetMs) throw error;
+      // Later stages keep their original three reads even when a lookup is slow.
+      if (command === 'verify-npm' ? Math.max(waited, now() - start) + wait > budgetMs : attempt >= 2) throw error;
       await sleep(wait);
       waited += wait;
     }

@@ -9,7 +9,7 @@ import { afterEach } from "vitest";
 const marker = Symbol.for("substack-mcp.offline-fetch");
 type Guarded = typeof fetch & { [marker]?: { real: typeof fetch; blocked: string[] } };
 
-const loopback = new Set(["127.0.0.1", "localhost", "[::1]"]);
+const loopback = new Set(["127.0.0.1", "[::1]"]);
 function target(input: Parameters<typeof fetch>[0]) {
   try {
     const url = new URL(input instanceof Request ? input.url : String(input));

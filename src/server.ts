@@ -22,6 +22,7 @@ import { exportDraft, exportDraftInput, exportDraftOutput, draftEditorUrl } from
 import { publicationOutput } from "./api/publication.js";
 import { listTagsInput, postTagsInput, listTagsOutput, postTagsOutput } from "./api/tags.js";
 import { draftTagsShape, draftTagsInput, draftTagsOutput, DraftTagError, type DraftTagsInput } from "./api/draft-tags.js";
+import { audienceInput, audienceOutput, reportRequest } from "./api/audience.js";
 import { rankPostsInput, rankPostsOutput, RANK_MAX_LIMIT } from "./api/rankings.js";
 import { publicationStatsInput, publicationStatsOutput, growthSourcesInput, growthSourcesOutput, AnalyticsUnavailableError } from "./api/publication-analytics.js";
 import { SubstackAPIError, AuthenticationError } from "./utils/errors.js";
@@ -275,6 +276,19 @@ export function createServer(publications: PublicationConfig[], options: ServerO
       if (error instanceof AnalyticsUnavailableError) return { isError: true, content: [{ type: "text" as const, text: JSON.stringify({ code: "analytics_unavailable", status: error.statusCode, message: "Substack did not provide dashboard statistics for this publication or account. No writes were attempted." }) }] };
       throw error;
     }
+  });
+
+  registerTool("get_audience_report", {
+    description: "Read one aggregate dashboard report for audience overlap, locations, retention, churn, referrals, network attribution, paid growth or time series. No subscriber identities. Empty and unsupported reports are distinct. Only retention and unsubscribe reports accept date ranges.",
+    inputSchema: audienceInput.extend(publicationField()).strict(),
+    outputSchema: audienceOutput.shape,
+    annotations: buildAnnotations("get_audience_report"),
+  }, async ({ publication, ...input }) => {
+    const parsed = audienceInput.safeParse(input);
+    if (!parsed.success || !reportRequest(parsed.data)) return invalidInput("Check the report, limit and date window. No reads attempted.", {});
+    const data = await clientFor(publication).audienceReport(parsed.data);
+    const result = audienceOutput.parse({ ...data, publication: publication ?? pubKeys[0] });
+    return { structuredContent: result, content: [{ type: "text" as const, text: JSON.stringify(result) }] };
   });
 
   registerTool("get_growth_sources", {

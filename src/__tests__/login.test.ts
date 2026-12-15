@@ -213,7 +213,8 @@ describe("opt-in authenticated browser identity", () => {
     const f = verifiedFixture(); const originalCookies = f.cookies.getMockImplementation()!; let polls = 0;
     f.cookies.mockImplementation(async url => url === "https://substack.com" ? originalCookies(url) : [{ name: "connect.sid", domain: "example.com", value: ++polls <= 2 ? "example-stale-token" : "example-rotated-token" }]);
     f.fetch.mockImplementationOnce(async () => new Response("", { status: 401 }));
-    expect(await runLogin(["https://example.com", "--verify-identity"], f.deps)).toBe(0);
+    expect(await runLogin(["https://example.com", "--verify-identity"], untimed(f.deps))).toBe(0);
+    expect(polls).toBe(3);
     expect(f.fetch).toHaveBeenCalledTimes(3);
     expect(loadSession()).toMatchObject({ sessionToken: "example-rotated-token", userId: "42" });
   });

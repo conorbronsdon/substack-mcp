@@ -407,6 +407,9 @@ describe("draft settings", () => {
   ])("accepts the Substack-hosted image %s", url => expect(isHostedImageUrl(url)).toBe(true));
 
   it.each([
+    cover.replace("https:", "http:"), cover.replace("https://", "https://example@"),
+    cover.replace(".com/", ".com:8443/"), cover.replace(".com/", ".com.example.org/"),
+    cover.replace("/images/", "/images/extra/"), cover.replace("/images/", "/images/../images/"),
     "https://bucketeer-example.substackcdn.com/public/images/example.png", cover + "?", cover + "#", "https://substackcdn.com/image/../public/images/cover.png",
     "https://substackcdn.com/image/fetch/example.png", "http://substackcdn.com/a.png", "https://example.com/a.png", "https://substackcdn.com.example.org/a.png",
     "https://example.org/substackcdn.com/a.png", "https://user:pass@substackcdn.com/a.png", "https://substackcdn.com:8443/a.png",

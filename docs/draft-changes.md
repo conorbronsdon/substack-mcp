@@ -132,7 +132,7 @@ one upstream draft key:
   when you did not request that setting.
 - If the draft does not return a requested setting, the plan fails with
   `setting_not_returned` and the missing upstream key in `invalid_fields`. A
-  missing field cannot be previewed, stale-checked or verified. Malformed optional settings and unknown comment values count as missing. If a requested field disappears after a write, the result is unverified.
+  missing field cannot be previewed, stale-checked or verified. Optional settings with unsupported types, excessive lengths or unknown comment values count as missing. Changes between two such values are outside the fingerprint. Existing text, slugs and image URLs can be previewed even if they no longer meet the stricter rules for new values. Only newly supplied settings are sent. If a requested field disappears after a write, the result is unverified.
 - The PUT contains only the requested keys. The body and unrequested settings
   are not resent. Readback compares each requested key exactly; an upstream
   normalization (for example a changed slug) is reported as `readback_mismatch`.

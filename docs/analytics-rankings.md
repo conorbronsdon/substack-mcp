@@ -63,8 +63,8 @@ Each row has its `rank` (position from `offset + 1`), `post_id`, `title`,
 Rows keep Substack's order; nothing is re-sorted. Checked on September 14, 2026 for the original nine keys and December 14 for the ten additional keys:
 
 - Numeric values are correctly ordered in both directions for every accepted metric.
-- Rows missing a count field come last in descending order and first in ascending order.
-- For `open_rate` and `click_through_rate`, rows with a `null` rate are placed
+- For the original count keys, missing values came last in descending order and first in ascending order. Missing-value placement for the additional keys is unverified.
+- For `open_rate`, `engagement_rate` and `click_through_rate`, rows with a `null` rate may appear
   among the numeric rows, not at one end. Treat those positions as unranked.
 
 `total` is Substack's count for its email statistics list. It may exclude posts
@@ -78,7 +78,7 @@ ends continuation. An empty or short page before that point, or rows past
 ## Metric meanings
 
 Values are passed through as Substack reports them. Substack does not document
-the denominators or units of `open_rate` and `click_through_rate`, so this server
+the denominators or units of `open_rate`, `engagement_rate` and `click_through_rate`, so this server
 does not describe them as percentages of any particular count. `opened` and
 `sent` are Substack's own counts; they are not unique-reader counts unless
 Substack says so. `estimated_value` is Substack's estimate.

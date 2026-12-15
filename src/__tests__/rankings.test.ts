@@ -16,6 +16,10 @@ const withoutMetrics = (post_id: number) => ({ post_id, title: `Post ${post_id}`
 afterEach(() => vi.unstubAllGlobals());
 
 describe("rankPosts", () => {
+  it("keeps clicks and clicked distinct even when only clicked is returned", async () => {
+    const result = await rankPosts({ metric: "clicks" }, async () => ({ total: 1, rows: [row(1)] }));
+    expect(result.rows[0]).toMatchObject({ value_state: "absent", metrics: { clicked: 5, clicks: null } });
+  });
   it.each(["restacks", "likes", "shares", "subscribers_finished_post", "clicks", "engagement_rate", "signups_within_1_day", "delivered", "opens", "unique_engagements"] as const)("ranks %s and compares optional metrics on the same page", async metric => {
     const result = await rankPosts({ metric }, async path => {
       expect(path).toContain("order_by=" + metric + "&");

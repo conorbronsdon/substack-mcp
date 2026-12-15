@@ -46,13 +46,16 @@ export type BlockInserts = z.output<typeof blockInserts>;
 const neighbor = z.object({ type: z.string().max(128).nullable(), text: z.string().max(CONTEXT_CHARS) });
 export const blockInsertPreviews = z.array(z.object({
   index: z.number().int().nonnegative().max(MAX_INDEX),
-  node: z.object({ type: z.enum(["youtube2", "button"]), attrs: z.record(z.string(), z.string()) }),
+  node: z.discriminatedUnion("type", [
+    z.object({ type: z.literal("youtube2"), attrs: z.object({ videoId: z.string().regex(/^[A-Za-z0-9_-]{11}$/) }).strict() }).strict(),
+    z.object({ type: z.literal("button"), attrs: z.object({ url: z.string().max(2048).refine(safeHttpsUrl), text: label }).strict() }).strict(),
+  ]),
   paywall: z.enum(["no_paywall", "before_paywall", "after_paywall", "multiple_paywalls"]),
   previous: neighbor, next: neighbor,
 })).max(MAX_INSERTS);
 
 /** The exact node written for a validated input. */
-export function nativeNode(block: NativeBlockInput): { type: "button" | "youtube2"; attrs: Record<string, string> } {
+export function nativeNode(block: NativeBlockInput): z.output<typeof blockInsertPreviews>[number]["node"] {
   return block.type === "youtube"
     ? { type: "youtube2" as const, attrs: { videoId: block.video_id } }
     : { type: "button" as const, attrs: { url: new URL(block.url).href, text: block.text } };
@@ -137,6 +140,7 @@ export function rootContentSpans(s: string): { open: number; elements: [number, 
 }
 
 /** Bounded text of a neighboring block: its end for the previous block, its start for the next. */
+const cleanPreview = (s: string) => s.replace(/[\p{Cc}\p{Zl}\p{Zp}\p{Cf}\p{Cs}]/gu, " ");
 function textOf(node: unknown, fromEnd: boolean): string {
   const parts: string[] = [];
   const stack = [node];
@@ -144,7 +148,12 @@ function textOf(node: unknown, fromEnd: boolean): string {
   while (stack.length) {
     const current = stack.pop();
     if (!object(current)) continue;
-    if (current.type === "text" && typeof current.text === "string") { parts.push(current.text); length += current.text.length; }
+    if (current.type === "text" && typeof current.text === "string") {
+      const remaining = CONTEXT_CHARS + 1 - length;
+      const part = fromEnd ? current.text.slice(-remaining) : current.text.slice(0, remaining);
+      parts.push(part);
+      length += part.length;
+    }
     if (length >= CONTEXT_CHARS) break;
     if (Array.isArray(current.content)) for (let i = 0; i < current.content.length; i++) {
       stack.push(current.content[fromEnd ? i : current.content.length - 1 - i]);
@@ -152,7 +161,7 @@ function textOf(node: unknown, fromEnd: boolean): string {
   }
   if (fromEnd) parts.reverse();
   // Cut on code points so a surrogate pair is never split.
-  const points = Array.from(parts.join("").replace(/[\u0000-\u001f\u007f]/g, " "));
+  const points = Array.from(cleanPreview(parts.join("")));
   if (fromEnd) points.reverse();
   const kept: string[] = [];
   let units = 0;
@@ -165,7 +174,7 @@ function textOf(node: unknown, fromEnd: boolean): string {
 }
 function summarizeNeighbor(node: unknown, fromEnd: boolean) {
   if (!object(node)) return { type: null, text: "" };
-  return { type: typeof node.type === "string" ? node.type.slice(0, 128) : null, text: textOf(node, fromEnd) };
+  return { type: typeof node.type === "string" ? cleanPreview(node.type.slice(0, 128)) : null, text: textOf(node, fromEnd) };
 }
 
 /**
@@ -183,6 +192,7 @@ export function insertNativeBlocks(body: string | null, inserts: BlockInserts, l
   while (pending.length) {
     const { node, depth } = pending.pop()!;
     if (++nodes > 10_000 || depth > 100 || !object(node) || typeof node.type !== "string") throw new Error("Invalid or oversized draft structure");
+    if (node.type === "paywall" && depth !== 1) return;
     if (node.content !== undefined) {
       if (!Array.isArray(node.content)) throw new Error("Invalid content");
       for (const child of node.content) pending.push({ node: child, depth: depth + 1 });

@@ -51,6 +51,15 @@ describe("typed native blocks", () => {
 });
 
 describe("inserting native blocks", () => {
+  it("refuses nested paywalls and normalizes the saved URL and preview", () => {
+    const inserts = [{ index: 0, block: { ...cta, url: "https://EXAMPLE.com:443/a/../b" } }];
+    const doc = (child: object) => JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [child] }] });
+    expect(run(doc({ type: "paywall" }), inserts)).toBeUndefined();
+    const result = run(doc({ type: "text", text: "a\u202eb" + "x".repeat(100000) }), inserts)!;
+    expect(result.previews[0].next.text).toMatch(/^a b/);
+    expect(result.previews[0].node.attrs).toMatchObject({ url: "https://example.com/b" });
+    expect(JSON.parse(result.updated).content[0]).toEqual(result.previews[0].node);
+  });
   it("splices new nodes and keeps every other byte, mark, paywall and opaque node", () => {
     const result = run(body, [{ index: 3, block: youtube }, { index: 5, block: cta }, { index: 0, block: cta }])!;
     const expected = body

@@ -5223,30 +5223,68 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                 "type": "object",
               },
               "node": {
-                "additionalProperties": false,
-                "properties": {
-                  "attrs": {
-                    "additionalProperties": {
-                      "type": "string",
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "attrs": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "videoId": {
+                            "pattern": "^[A-Za-z0-9_-]{11}$",
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "videoId",
+                        ],
+                        "type": "object",
+                      },
+                      "type": {
+                        "const": "youtube2",
+                        "type": "string",
+                      },
                     },
-                    "propertyNames": {
-                      "type": "string",
-                    },
+                    "required": [
+                      "type",
+                      "attrs",
+                    ],
                     "type": "object",
                   },
-                  "type": {
-                    "enum": [
-                      "youtube2",
-                      "button",
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "attrs": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "text": {
+                            "maxLength": 200,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "url": {
+                            "maxLength": 2048,
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "url",
+                          "text",
+                        ],
+                        "type": "object",
+                      },
+                      "type": {
+                        "const": "button",
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "type",
+                      "attrs",
                     ],
-                    "type": "string",
+                    "type": "object",
                   },
-                },
-                "required": [
-                  "type",
-                  "attrs",
                 ],
-                "type": "object",
               },
               "paywall": {
                 "enum": [
@@ -12414,30 +12452,68 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                 "type": "object",
               },
               "node": {
-                "additionalProperties": false,
-                "properties": {
-                  "attrs": {
-                    "additionalProperties": {
-                      "type": "string",
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "attrs": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "videoId": {
+                            "pattern": "^[A-Za-z0-9_-]{11}$",
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "videoId",
+                        ],
+                        "type": "object",
+                      },
+                      "type": {
+                        "const": "youtube2",
+                        "type": "string",
+                      },
                     },
-                    "propertyNames": {
-                      "type": "string",
-                    },
+                    "required": [
+                      "type",
+                      "attrs",
+                    ],
                     "type": "object",
                   },
-                  "type": {
-                    "enum": [
-                      "youtube2",
-                      "button",
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "attrs": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "text": {
+                            "maxLength": 200,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "url": {
+                            "maxLength": 2048,
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "url",
+                          "text",
+                        ],
+                        "type": "object",
+                      },
+                      "type": {
+                        "const": "button",
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "type",
+                      "attrs",
                     ],
-                    "type": "string",
+                    "type": "object",
                   },
-                },
-                "required": [
-                  "type",
-                  "attrs",
                 ],
-                "type": "object",
               },
               "paywall": {
                 "enum": [

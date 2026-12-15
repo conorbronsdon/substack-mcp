@@ -444,7 +444,8 @@ In 0.9, call `plan_draft_update`, review its output, then call `update_draft` wi
 the same fields and returned receipt. Published or known stale drafts are
 rejected. The read/write race remains; check readback outcomes and review in
 Substack. The CLI shares this flow through `drafts plan` and `drafts apply`.
-Use `text_edits` for literal corrections that keep native blocks and formatting.
+Use `text_edits` for literal corrections that keep native blocks and formatting,
+and `insert_blocks` to add YouTube or button blocks at reviewed positions.
 The same flow changes the slug, SEO and social title/description, a
 Substack-hosted cover image (upload it with `upload_image` first), comment
 permissions and default comment sort, sending only the fields you request.

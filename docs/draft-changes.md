@@ -173,3 +173,82 @@ All matches refer to the original, so replacements never feed into later finds.
   use the Substack editor.
 - Substack still receives a full draft body in one PUT. The same stale check,
   readback and concurrent editing limitations apply.
+
+## Insert YouTube and button blocks
+
+`insert_blocks` adds native blocks at top-level positions in an existing draft
+without converting or reserializing anything else:
+
+~~~json
+{
+  "draft_id": 42,
+  "insert_blocks": [
+    { "index": 3, "block": { "type": "youtube", "video_id": "exampleVid1" } },
+    { "index": 7, "block": { "type": "button", "text": "Subscribe", "url": "https://example.com/subscribe" } }
+  ]
+}
+~~~
+
+| Input | Node written |
+| --- | --- |
+| `{ "type": "youtube", "video_id": "<11-character ID>" }` | `{"type":"youtube2","attrs":{"videoId":"<ID>"}}` |
+| `{ "type": "button", "text": "<label>", "url": "<https URL>" }` | `{"type":"button","attrs":{"url":"<URL>","text":"<label>"}}` |
+
+The same change may update title, subtitle or audience. A body replacement or literal text edit must be a separate reviewed change. Positions and paywall sides refer to the original document.
+
+Only these attributes are written. Optional editor attributes such as start
+times, button actions or styles are not invented; the editor applies its own
+defaults. Video IDs must match `[A-Za-z0-9_-]{11}` (pass the ID, not a URL).
+Button labels are 1–200 characters on one line, without surrounding spaces.
+Button URLs must be absolute HTTPS without credentials or whitespace. The preview and saved block both use the normalized URL (maximum 2,048 characters).
+
+- `index` is a zero-based position among the draft's top-level blocks, as read
+  by `get_draft` or `export_draft` (`/content/<index>`). The block goes before
+  the block at that index; the block count appends. All indexes refer to the
+  original body, and several inserts at one index keep their input order.
+- Use 1–16 inserts. Omit `body` and `text_edits` and leave `allow_unsupported`
+  false; each plan makes one kind of body change.
+- An index past the end is refused, as is one that would separate a `footnote`
+  block from the paragraph or footnote run before it. The body must be a
+  well-formed document within the 10,000-node, 100-level and two-million-character
+  limits. These fail with `unsafe_block_insert` before any write.
+- The plan's `block_insert_previews` show each exact node, its `paywall` side
+  (`before_paywall` and `after_paywall` describe position only, `no_paywall` and
+  `multiple_paywalls` are reported as such) and the type and up to 48 characters
+  of text of the blocks on either side. Check the position and the post audience before applying. Placement alone cannot establish reader access. A nested paywall prevents insertion.
+- Every other byte of the body is kept: text, links, marks, the paywall,
+  footnotes and nodes this release does not understand, including numbers
+  beyond JavaScript precision. The new nodes are spliced into the original
+  JSON, and the result must parse to the original document plus those nodes.
+- The receipt binds the observed body, the exact inserts (including order) and
+  the resulting payload. A changed index, block or body requires a new plan.
+
+Embedded Substack posts, mentions and other editor nodes are **not** created:
+their stored shapes have not been verified, and fabricating attributes could
+produce a block the editor rejects or renders differently. Existing embeds and
+mentions in a draft are preserved untouched by inserts and text edits. Use the
+Substack editor to add them.
+
+### Editor verification
+
+Offline tests use synthetic bodies and check exact bytes, previews and the
+plan/apply/readback flow. They do not prove how Substack renders an API-written
+block. Before relying on these blocks in a release, verify them against a
+dedicated test publication:
+
+1. Create a clearly labeled, unpublished synthetic draft with a paragraph, a
+   paywall and a paragraph after it.
+2. Plan and apply one `youtube` insert before the paywall and one `button`
+   insert after it, using a public test video ID and a test URL.
+3. Read the draft back and confirm the body equals the planned payload.
+4. Open the editor: the video should show as an embed with the expected
+   thumbnail, and the button should show the label and link to the URL. Check
+   that both sit on the planned side of the paywall and that saving in the
+   editor does not drop either node.
+5. Compare the body after an editor save with the inserted nodes. Record
+   attributes the editor adds (for example defaults) without private content.
+6. Leave cleanup manual. Do not publish the draft or delete it automatically.
+
+Record the candidate SHA, the result and any differences. Until that check is
+recorded here, treat rendering of API-written `youtube2` and `button` nodes as
+unverified and review each draft in Substack.

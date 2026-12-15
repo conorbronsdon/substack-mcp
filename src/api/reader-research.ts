@@ -45,7 +45,7 @@ const subscriptionsPage = z.object({ items: rows.optional(), subscriptions: rows
   .refine(value => value.items !== undefined || value.subscriptions !== undefined);
 const inboxPage = z.object({ posts: rows, publications: rows.optional(), inboxItems: rows.optional(),
   nextCursor: upstreamCursor, more: z.boolean().nullish() });
-const feedPage = z.object({ items: rows, nextCursor: upstreamCursor });
+const feedPage = z.object({ items: rows, nextCursor: upstreamCursor, more: z.boolean().nullish() });
 const postPage = z.object({ post: upstreamPost.extend({ body_html: z.string().nullish() }), publication: upstreamPublication.nullish() });
 
 // --- Inputs ---
@@ -157,7 +157,7 @@ export class ReaderResearch {
     if (page.items) {
       projected = [];
       const itemSchema = z.object({ type: z.literal("subscription"), pub: upstreamPublication,
-        subscription: upstreamSubscription.extend({ id }) });
+        subscription: upstreamSubscription.extend({ id: id.optional() }).refine(s => s.id !== undefined || s.publication_id != null) });
       for (const item of page.items) {
         if (z.object({ type: z.enum(["label", "add_more"]) }).safeParse(item).success) continue;
         const parsed = itemSchema.safeParse(item);
@@ -249,10 +249,10 @@ export class ReaderResearch {
     const page = parse(feedPage, await this.get(`/api/v1/reader/feed?${params}`, LIST_BYTES));
     const items = each(feedItem, page.items);
     const { kept, omitted } = bound(items.parsed.map(projectFeedRow), input.limit);
-    const next_cursor = page.nextCursor || null;
+    const next_cursor = page.more === false ? null : page.nextCursor || null;
     return notesFeedOutput.parse({ tab: "for-you", limit: input.limit, returned: kept.length, truncated: omitted > 0,
       omitted_rows: omitted, skipped_rows: items.skipped, next_cursor, items: kept,
-      has_more: page.nextCursor === undefined ? null : next_cursor !== null });
+      has_more: page.more ?? (page.nextCursor === undefined ? null : next_cursor !== null) });
   }
 
   async getPost(value: z.input<typeof readerPostInput>) {

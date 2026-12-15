@@ -155,6 +155,14 @@ describe("list_reader_subscriptions", () => {
     } finally { await c.close(); }
   });
 
+  it("accepts a card identified by its matching publication", async () => {
+    http(() => ({ items: [{ type: "subscription", pub: pub(4), subscription: { publication_id: 4 } }] }));
+    const c = await connected();
+    try {
+      const page = data(await c.client.callTool({ name: "list_reader_subscriptions", arguments: {} }));
+      expect(page).toMatchObject({ returned: 1, skipped_rows: 0, subscriptions: [{ publication: { id: 4 } }] });
+    } finally { await c.close(); }
+  });
   it("joins publications, counts unmatched rows and marks local truncation", async () => {
     http(() => ({
       subscriptions: [
@@ -298,6 +306,14 @@ describe("list_reader_inbox", () => {
 });
 
 describe("get_reader_notes_feed", () => {
+  it("honors a terminal feed page even when it carries a cursor", async () => {
+    http(() => ({ items: [], more: false, nextCursor: "example-terminal" }));
+    const c = await connected();
+    try {
+      const page = data(await c.client.callTool({ name: "get_reader_notes_feed", arguments: {} }));
+      expect(page).toMatchObject({ next_cursor: null, has_more: false });
+    } finally { await c.close(); }
+  });
   it("reuses the feed projection, caps Note bodies and counts skipped items", async () => {
     http(() => ({ items: [note(1, "x".repeat(5000)), { entity_key: "broken" }, note(2), note(3)], nextCursor: "example-next" }));
     const c = await connected();

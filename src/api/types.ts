@@ -104,7 +104,16 @@ export interface DraftUpdatePayload {
   draft_body?: string;
   audience?: "everyone" | "only_paid" | "founding" | "only_free";
   section_id?: number | null;
+  /** Substack-hosted image URL only; the draft-change flow never uploads. */
   cover_image?: string | null;
+  slug?: string;
+  search_engine_title?: string | null;
+  search_engine_description?: string | null;
+  social_title?: string | null;
+  /** Social preview description (not the subtitle). */
+  description?: string | null;
+  write_comment_permissions?: "everyone" | "subscribers" | "only_paid" | "none";
+  default_comment_sort?: "best_first" | "most_recent_first" | "oldest_first";
 }
 
 export interface PublicationLaunchChecklist {

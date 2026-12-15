@@ -48,8 +48,9 @@ metrics and growth attribution shipped in 1.3 (`get_publication_stats`,
 `get_growth_sources`), and `get_post_analytics` now reads the exact post. Subscriber
 segmentation shipped in 1.3 (`search_subscribers`, live-verified filters only). Bulk
 subscriber export arrived in 1.4 as an experimental, flag-gated CLI command
-(`subscribers export`), not an MCP tool; see the
-[export design](subscriber-export-design.md). Recommendation reads shipped in 1.4.
+(`subscribers export`). #249 adds filters, column selection and an opt-in tool
+(`export_subscribers`) on local stdio only, never HTTP or the default catalog; see
+[subscriber export](subscriber-export.md). Recommendation reads shipped in 1.4.
 Prioritize additions against concrete creator questions and verifiable endpoint
 behavior as feedback arrives. Newsletter-user feedback is a post-release input,
 not a prerequisite for the stability release.

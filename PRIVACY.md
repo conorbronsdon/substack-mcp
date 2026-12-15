@@ -75,12 +75,16 @@ client and its model provider. [Reader research](docs/reader-research.md).
   the temporary copy can remain.
   The experimental `subscribers export` command (off unless
   `SUBSTACK_EXPERIMENTAL_SUBSCRIBER_EXPORT=1`) writes subscriber email addresses,
-  and any field groups you request, to the CSV path you name. On POSIX systems the
+  and any columns you request, to the CSV path you name. On POSIX systems the
   file is owner-only (mode 0600); on Windows it inherits the folder's access rules,
   so choose a private folder. UNC and `//host/share` paths are refused, but mapped
-  drives and network mounts cannot be detected, so name a file on a local disk. It
-  prints counts and the run's settings, never
-  subscriber values.
+  drives, network mounts and synced folders cannot be detected, so name a file on a
+  local disk outside any sync service. It prints counts and the run's settings, never
+  subscriber values; a free-text search term is reported only as `redacted`.
+  With `SUBSTACK_SUBSCRIBER_EXPORT_TOOL=1` and a private `SUBSTACK_SUBSCRIBER_EXPORT_DIR`, a local stdio server adds the
+  `export_subscribers` tool, which writes the same file and returns only that
+  summary to your MCP client. The client still sees the arguments you or your
+  assistant pass, including the path and purpose. See [subscriber export](docs/subscriber-export.md).
 - **Agent feedback (opt-in).** With `SUBSTACK_AGENT_FEEDBACK=1` on stdio,
   `send_feedback` reports and a call log (tool name, optional intent, outcome,
   duration; never other arguments or results) are written to the MCP home directory's

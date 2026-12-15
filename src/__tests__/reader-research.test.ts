@@ -261,6 +261,15 @@ describe("list_reader_inbox", () => {
       expect(failure(await c.client.callTool({ name: "list_reader_inbox", arguments: {} })).body.code).toBe("invalid_upstream_response");
     } finally { await c.close(); }
   });
+  it("retains explicit pagination even when local rows are omitted or skipped", async () => {
+    http(() => ({ posts: [post(1), post(2)], inboxItems: [{ post_id: 99 }],
+      nextCursor: "example-next", more: true }));
+    const c = await connected();
+    try {
+      const page = data(await c.client.callTool({ name: "list_reader_inbox", arguments: { limit: 1 } }));
+      expect(page).toMatchObject({ next_after: "example-next", has_more: true, skipped_rows: 1, omitted_rows: 1 });
+    } finally { await c.close(); }
+  });
   it("prefers the upstream cursor when more rows are available", async () => {
     http(() => ({ posts: [post(1)], nextCursor: "example-after", more: true }));
     const c = await connected();

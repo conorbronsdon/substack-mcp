@@ -151,6 +151,7 @@ export class ReaderResearch {
     const page = parse(subscriptionsPage, await this.get(`/api/v1/subscriptions/all/v2?${params}`, LIST_BYTES));
     const pubs = each(upstreamPublication, page.publications);
     const byId = new Map(pubs.parsed.map(p => [p.id, p]));
+    if (byId.size !== pubs.parsed.length) invalid();
     let skipped = 0;
     let projected: z.output<typeof subscriptionsOutput>["subscriptions"];
     if (page.items) {
@@ -179,7 +180,7 @@ export class ReaderResearch {
 
     }
     const { kept, omitted } = bound(projected, input.limit);
-    const next_cursor = page.nextCursor || null;
+    const next_cursor = page.more === false ? null : page.nextCursor || null;
     return subscriptionsOutput.parse({ limit: input.limit, returned: kept.length, truncated: omitted > 0, omitted_rows: omitted,
       skipped_rows: skipped, next_cursor, subscriptions: kept,
       has_more: page.more ?? (page.nextCursor === undefined ? null : next_cursor !== null) });
@@ -195,13 +196,17 @@ export class ReaderResearch {
     const postById = new Map(posts.parsed.map(p => [p.id, p]));
     if (postById.size !== posts.parsed.length) invalid();
     const pubById = new Map(pubs.parsed.map(p => [p.id, p]));
+    if (pubById.size !== pubs.parsed.length) invalid();
     let skipped = posts.skipped;
     // Inbox items carry ordering and read/saved state; without them, state is unknown (null).
     const entries: z.output<typeof upstreamInboxItem>[] = [];
     if (page.inboxItems?.length) {
       const items = each(upstreamInboxItem, page.inboxItems);
       skipped += items.skipped;
-      entries.push(...items.parsed);
+      for (const item of items.parsed) {
+        if (!postById.has(item.post_id)) { skipped++; continue; }
+        entries.push(item);
+      }
     }
     const seen = new Set(entries.map(item => item.post_id));
     if (seen.size !== entries.length) invalid();
@@ -227,16 +232,14 @@ export class ReaderResearch {
         read_at: post?.is_viewed === false ? null : entry.seen_at ?? null, saved_at: post?.is_saved === false ? null : entry.saved_at ?? null };
     });
     const { kept, omitted } = bound(projected, input.limit);
-    const upstream = omitted || page.more === false ? null : page.nextCursor || null;
+    const upstream = page.more === false ? null : page.nextCursor || null;
     const full = entries.length >= input.limit;
-    const last = kept.at(-1)?.inbox_date ?? null;
-    const tail = upstreamInboxItem.extend({ content_date: cursor }).safeParse(page.inboxItems?.at(-1));
-    const candidate = page.more && tail.success && !omitted ? tail.data.content_date : last;
-    const derived = !partial && !skipped && !upstream && (omitted > 0 || page.more !== false && (page.more || full)) && candidate !== null && cursor.safeParse(candidate).success ? candidate : null;
+    const candidate = kept.at(-1)?.inbox_date ?? null;
+    const derived = !partial && !skipped && !upstream && page.more !== false && (page.more || full) && candidate !== null && cursor.safeParse(candidate).success ? candidate : null;
     return inboxOutput.parse({ limit: input.limit, returned: kept.length, truncated: omitted > 0, omitted_rows: omitted,
       skipped_rows: skipped, items: kept, next_after: upstream ?? derived,
       continuation: upstream ? "upstream_cursor" : derived ? "last_item_date_unverified" : "none",
-      has_more: omitted > 0 ? null : page.more ?? (upstream ? true : null) });
+      has_more: page.more ?? (upstream ? true : null) });
   }
 
   async getNotesFeed(value: z.input<typeof notesFeedInput>) {

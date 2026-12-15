@@ -69,7 +69,7 @@ side-effect registry or the output-contract snapshots.
   than 200 rows fail with `invalid_upstream_response`.
 - If Substack returns more rows than `limit`, the extra rows are dropped and
   reported as `truncated: true` and `omitted_rows`. When continuing with an
-  upstream `next_cursor`, those rows may be skipped. If they matter, re-read the
+  upstream `next_cursor` or `next_after`, those rows may be skipped. If they matter, re-read the
   page with a larger `limit` (at most 50).
 - Rows that do not match the expected shape are not guessed at; they are counted
   in `skipped_rows`.

@@ -123,7 +123,7 @@ one upstream draft key:
   `null` asks Substack to clear it. The receipt binds which one you reviewed.
 - Uploads stay explicit. `cover_image` must already be on `substackcdn.com`
   (or a subdomain) or `substack-post-media.s3.amazonaws.com`, over HTTPS without
-  credentials or a port. Upload a local or remote image with `upload_image` first.
+  credentials or a port. Use a direct /public/images/ file (PNG, JPEG, GIF, WebP or AVIF) without a query or fragment. CDN proxy URLs are refused. Upload a local or remote image with `upload_image` first.
   Other URLs fail with `unhosted_cover_image` before any read. These tools never
   fetch or upload images.
 - Each requested setting appears in `changes` with a bounded before/after

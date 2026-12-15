@@ -108,7 +108,7 @@ describe("MCP draft plan/apply", () => {
   it("plans and applies draft settings with tool-facing names mapped to upstream keys", async () => {
     const f = fixture({ slug: "before", search_engine_title: null, search_engine_description: null, social_title: null, description: null,
       cover_image: null, write_comment_permissions: "everyone", default_comment_sort: "best_first" });
-    const cover = "https://substackcdn.com/image/fetch/example_1200x630.png";
+    const cover = "https://substackcdn.com/public/images/example_1200x630.png";
     const input = { draft_id: 42, slug: "after", seo_title: "SEO", seo_description: "SEO description", social_title: "Social",
       social_description: "Social description", cover_image: cover, comment_permissions: "none", comment_sort: "most_recent_first" };
     await withMcp(async mcp => {

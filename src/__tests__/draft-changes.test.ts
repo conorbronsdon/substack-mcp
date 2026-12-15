@@ -402,13 +402,13 @@ describe("draft settings", () => {
   });
 
   it.each([
-    "https://substackcdn.com/image/fetch/w_1456/example_800x600.png",
+    "https://substackcdn.com/public/images/example_800x600.png",
     "https://bucketeer-example.substackcdn.com/public/images/example.png",
     cover,
   ])("accepts the Substack-hosted image %s", url => expect(isHostedImageUrl(url)).toBe(true));
 
   it.each([
-    "http://substackcdn.com/a.png", "https://example.com/a.png", "https://substackcdn.com.example.org/a.png",
+    "https://substackcdn.com/image/fetch/example.png", "http://substackcdn.com/a.png", "https://example.com/a.png", "https://substackcdn.com.example.org/a.png",
     "https://example.org/substackcdn.com/a.png", "https://user:pass@substackcdn.com/a.png", "https://substackcdn.com:8443/a.png",
     " https://substackcdn.com/a.png", "https://substackcdn.com/a b.png", "data:image/png;base64,AAAA", "C:/images/cover.png", "not a url", "",
   ])("refuses an unhosted cover image %j before any read or upload", async url => {
@@ -445,7 +445,7 @@ describe("draft settings", () => {
     expect(client.writeDraft).not.toHaveBeenCalled();
   });
 
-  it.each(Object.entries({ ...upstream, cover_image: "https://substackcdn.com/other.png" }))("detects a concurrent change to %s", async (key, value) => {
+  it.each(Object.entries({ ...upstream, cover_image: "https://substackcdn.com/public/images/other.png" }))("detects a concurrent change to %s", async (key, value) => {
     const f = fixture(settings);
     const plan = await planDraftUpdate(f.client, input, "example");
     f.setState({ ...f.state, [key]: value });
@@ -455,7 +455,7 @@ describe("draft settings", () => {
 
   it.each([
     { slug: "other-slug" }, { seo_title: "Other" }, { seo_description: null }, { social_title: "Other" }, { social_description: "Other" },
-    { cover_image: "https://substackcdn.com/other.png" }, { comment_permissions: "none" }, { comment_sort: "best_first" }, { slug: undefined },
+    { cover_image: "https://substackcdn.com/public/images/other.png" }, { comment_permissions: "none" }, { comment_sort: "best_first" }, { slug: undefined },
   ] as const)("binds every reviewed setting %j before any apply read", async alteration => {
     const { client } = fixture(settings);
     const plan = await planDraftUpdate(client, change, "example");

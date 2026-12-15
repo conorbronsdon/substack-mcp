@@ -212,7 +212,7 @@ export class ReaderResearch {
         publication: pubId !== null ? publicationRefOf(pubById.get(pubId)) : null,
         inbox_date: entry.content_date ?? post?.post_date ?? null,
         read_progress: post?.read_progress ?? null, read: post?.is_viewed ?? state(entry.seen_at), saved: post?.is_saved ?? state(entry.saved_at), archived: state(entry.archived_at),
-        read_at: entry.seen_at ?? null, saved_at: entry.saved_at ?? null };
+        read_at: post?.is_viewed === false ? null : entry.seen_at ?? null, saved_at: post?.is_saved === false ? null : entry.saved_at ?? null };
     });
     const { kept, omitted } = bound(projected, input.limit);
     const upstream = page.nextCursor || null;
@@ -224,7 +224,7 @@ export class ReaderResearch {
     return inboxOutput.parse({ limit: input.limit, returned: kept.length, truncated: omitted > 0, omitted_rows: omitted,
       skipped_rows: skipped, items: kept, next_after: upstream ?? derived,
       continuation: upstream ? "upstream_cursor" : derived ? "last_item_date_unverified" : "none",
-      has_more: page.more ?? (upstream ? true : full ? null : false) });
+      has_more: page.more ?? (upstream ? true : null) });
   }
 
   async getNotesFeed(value: z.input<typeof notesFeedInput>) {

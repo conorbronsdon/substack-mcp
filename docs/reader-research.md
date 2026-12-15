@@ -13,8 +13,7 @@ write anything.
 | `get_reader_notes_feed` | `GET /reader/feed?tab=for-you&cursor&limit` | One page of the "for-you" feed, projected exactly like `get_profile_feed` |
 | `get_reader_post` | `GET /posts/by-id/{id}` | Post metadata; plain body text only with `include_body=true` |
 
-Each call makes exactly one upstream GET. Nothing marks a post read or saved,
-follows a link, or calls another endpoint.
+Each call makes one upstream GET. The tool does not request a read or save mutation. Substack may record the view. A missing continuation flag leaves has_more unknown.
 
 ## Setup
 

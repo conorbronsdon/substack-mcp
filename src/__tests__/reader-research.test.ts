@@ -211,7 +211,7 @@ describe("list_reader_inbox", () => {
         inbox_date: "2026-12-03", read_progress: null, read: true, saved: false, archived: false, read_at: "2026-12-04", saved_at: null });
       expect(page.items[1]).toMatchObject({ read: false, saved: true, archived: null, saved_at: "2026-12-02" });
       expect(page.items[2]).toMatchObject({ read: null, saved: null, archived: null, publication: null });
-      expect(page).toMatchObject({ returned: 3, skipped_rows: 1, truncated: false, next_after: null, continuation: "none", has_more: false });
+      expect(page).toMatchObject({ returned: 3, skipped_rows: 1, truncated: false, next_after: null, continuation: "none", has_more: null });
     } finally { await c.close(); }
   });
 
@@ -226,6 +226,16 @@ describe("list_reader_inbox", () => {
     } finally { await c.close(); }
   });
 
+  it("prefers explicit post state over older timestamps", async () => {
+    http(() => ({ posts: [post(1, { is_saved: false, is_viewed: false })],
+      inboxItems: [{ post_id: 1, seen_at: "2026-12-01", saved_at: "2026-12-01" }] }));
+    const c = await connected();
+    try {
+      const page = data(await c.client.callTool({ name: "list_reader_inbox", arguments: {} }));
+      expect(page.items[0]).toMatchObject({ saved: false, read: false, saved_at: null, read_at: null });
+      expect(page.has_more).toBeNull();
+    } finally { await c.close(); }
+  });
   it("prefers an upstream cursor and upstream more flag", async () => {
     http(() => ({ posts: [post(1)], nextCursor: "example-after", more: false }));
     const c = await connected();

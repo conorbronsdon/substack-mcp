@@ -226,6 +226,16 @@ describe("list_reader_inbox", () => {
     } finally { await c.close(); }
   });
 
+  it("keeps posts omitted from inbox metadata and accounts for malformed entries", async () => {
+    http(() => ({ posts: [post(1), post(2)], inboxItems: [{ post_id: 1 }, { post_id: 0 }] }));
+    const c = await connected();
+    try {
+      const page = data(await c.client.callTool({ name: "list_reader_inbox", arguments: {} }));
+      expect(page).toMatchObject({ returned: 2, skipped_rows: 1 });
+      expect(page.items[1]).toMatchObject({ post_id: 2, saved: null });
+    } finally { await c.close(); }
+  });
+
   it("prefers explicit post state over older timestamps", async () => {
     http(() => ({ posts: [post(1, { is_saved: false, is_viewed: false })],
       inboxItems: [{ post_id: 1, seen_at: "2026-12-01", saved_at: "2026-12-01" }] }));
@@ -241,7 +251,7 @@ describe("list_reader_inbox", () => {
     const c = await connected();
     try {
       const page = data(await c.client.callTool({ name: "list_reader_inbox", arguments: { limit: 1 } }));
-      expect(page).toMatchObject({ next_after: "example-after", continuation: "upstream_cursor", has_more: false });
+      expect(page).toMatchObject({ next_after: null, continuation: "none", has_more: false });
       expect(page.items[0]).toMatchObject({ post_id: 1, read: null, saved: null });
     } finally { await c.close(); }
   });

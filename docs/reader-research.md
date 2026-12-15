@@ -3,8 +3,7 @@
 Optional, read-only tools for the Substack account you **read** with, as opposed
 to the publication you manage. They answer "what do I subscribe to?", "what is
 in my inbox, and what have I read or saved?", "what is in my Notes feed?" and
-"what does this post say?". They are off by default, local stdio only, and never
-write anything.
+"what does this post say?". They are off by default, local stdio only, and request no mutations.
 
 | Tool | Upstream read (relative to `https://substack.com/api/v1`) | Returns |
 | --- | --- | --- |
@@ -129,7 +128,7 @@ upstream bodies, URLs and credentials are never echoed.
 
 The four paths and the inbox's `posts`, `publications` and `inboxItems` and the
 post's `post` and `publication` keys are known. The other field names
-(`membership_state`, `seen_at`, `saved_at`, `archived_at`, `nextCursor`,
+(`items`, `is_saved`, `is_viewed`, `read_progress`, `membership_state`, `seen_at`, `saved_at`, `archived_at`, `nextCursor`,
 `more`) are source-inferred and **not live-verified**. Missing fields degrade to
 `null` and unmatched rows to `skipped_rows`. A maintainer-approved read-only
 probe should confirm the shapes before this leaves the opt-in surface. See the

@@ -197,12 +197,14 @@ export class ReaderResearch {
     let skipped = posts.skipped;
     // Inbox items carry ordering and read/saved state; without them, state is unknown (null).
     const entries: z.output<typeof upstreamInboxItem>[] = [];
-    if (page.inboxItems?.length && page.inboxItems.some(item => upstreamInboxItem.safeParse(item).success)) {
+    if (page.inboxItems?.length) {
       const items = each(upstreamInboxItem, page.inboxItems);
       skipped += items.skipped;
       entries.push(...items.parsed);
-    } else {
-      entries.push(...posts.parsed.map(p => ({ post_id: p.id, publication_id: p.publication_id })));
+    }
+    const seen = new Set(entries.map(item => item.post_id));
+    for (const post of posts.parsed) {
+      if (!seen.has(post.id)) entries.push({ post_id: post.id, publication_id: post.publication_id });
     }
     const projected = entries.map(entry => {
       const post = postById.get(entry.post_id);
@@ -215,16 +217,16 @@ export class ReaderResearch {
         read_at: post?.is_viewed === false ? null : entry.seen_at ?? null, saved_at: post?.is_saved === false ? null : entry.saved_at ?? null };
     });
     const { kept, omitted } = bound(projected, input.limit);
-    const upstream = page.nextCursor || null;
+    const upstream = omitted || page.more === false ? null : page.nextCursor || null;
     const full = entries.length >= input.limit;
     const last = kept.at(-1)?.inbox_date ?? null;
     const tail = upstreamInboxItem.extend({ content_date: cursor }).safeParse(page.inboxItems?.at(-1));
     const candidate = page.more && tail.success && !omitted ? tail.data.content_date : last;
-    const derived = !upstream && page.more !== false && (page.more || full) && candidate !== null && cursor.safeParse(candidate).success ? candidate : null;
+    const derived = !upstream && (omitted > 0 || page.more !== false && (page.more || full)) && candidate !== null && cursor.safeParse(candidate).success ? candidate : null;
     return inboxOutput.parse({ limit: input.limit, returned: kept.length, truncated: omitted > 0, omitted_rows: omitted,
       skipped_rows: skipped, items: kept, next_after: upstream ?? derived,
       continuation: upstream ? "upstream_cursor" : derived ? "last_item_date_unverified" : "none",
-      has_more: page.more ?? (upstream ? true : null) });
+      has_more: omitted > 0 ? null : page.more ?? (upstream ? true : null) });
   }
 
   async getNotesFeed(value: z.input<typeof notesFeedInput>) {

@@ -88,7 +88,7 @@ side-effect registry or the output-contract snapshots.
   - `last_item_date_unverified`: no cursor was returned and the page was full or indicated more items,
     so `next_after` is the last returned row's inbox date. This derivation is not
     live-verified and may repeat or skip rows;
-  - `none`: no continuation is known.
+  - `none`: no continuation is known. Substack may indicate more rows without providing a usable cursor or inbox date. Stop here even if has_more is true.
 
 ## Read and saved state
 
@@ -129,7 +129,7 @@ upstream bodies, URLs and credentials are never echoed.
 ## Evidence and limitations
 
 The four paths and the inbox's `posts`, `publications` and `inboxItems` and the
-post's `post` and `publication` keys are known. The other field names
+post's `post` and `publication` keys are inferred from source and fixtures. No reader calls were verified live. The other field names
 (`items`, `is_saved`, `is_viewed`, `read_progress`, `membership_state`, `seen_at`, `saved_at`, `archived_at`, `nextCursor`,
 `more`) are source-inferred and **not live-verified**. Missing fields degrade to
 `null` and unmatched rows to `skipped_rows`. A maintainer-approved read-only

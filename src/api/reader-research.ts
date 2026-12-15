@@ -227,7 +227,7 @@ export class ReaderResearch {
       return { post_id: entry.post_id, title: post?.title ?? null, subtitle: post?.subtitle ?? null,
         url: post?.canonical_url ?? null, post_date: post?.post_date ?? null, audience: post?.audience ?? null,
         publication: pubId !== null ? publicationRefOf(pubById.get(pubId)) : null,
-        inbox_date: entry.content_date ?? post?.post_date ?? null,
+        inbox_date: entry.content_date ?? null,
         read_progress: post?.read_progress ?? null, read: post?.is_viewed ?? state(entry.seen_at), saved: post?.is_saved ?? state(entry.saved_at), archived: state(entry.archived_at),
         read_at: post?.is_viewed === false ? null : entry.seen_at ?? null, saved_at: post?.is_saved === false ? null : entry.saved_at ?? null };
     });

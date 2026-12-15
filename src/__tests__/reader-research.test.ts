@@ -246,6 +246,14 @@ describe("list_reader_inbox", () => {
       expect(page.has_more).toBeNull();
     } finally { await c.close(); }
   });
+  it("never substitutes the publication date for an inbox cursor", async () => {
+    http(() => ({ posts: [post(1, { post_date: "2026-12-01" })], more: true }));
+    const c = await connected();
+    try {
+      const page = data(await c.client.callTool({ name: "list_reader_inbox", arguments: { limit: 1 } }));
+      expect(page).toMatchObject({ next_after: null, has_more: true, continuation: "none", items: [{ inbox_date: null }] });
+    } finally { await c.close(); }
+  });
   it("preserves post order without guessing a cursor across partial metadata", async () => {
     http(() => ({ posts: [post(1), post(2), post(3)], inboxItems: [{ post_id: 2 }] }));
     const c = await connected();

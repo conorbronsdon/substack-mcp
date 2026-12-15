@@ -1,9 +1,12 @@
-# Design: bulk subscriber export (#148)
+# Design: bulk subscriber export (#148, #249)
 
-Status: **proposal with an experimental prototype**. The prototype is off unless
-`SUBSTACK_EXPERIMENTAL_SUBSCRIBER_EXPORT=1` is set, has no MCP tool, and has only
-been exercised against synthetic fixtures. Nothing here is a supported 1.x
-interface until this design is reviewed and live-verified.
+Status: **experimental**. The export is off unless
+`SUBSTACK_EXPERIMENTAL_SUBSCRIBER_EXPORT=1` is set. #249 added search filters,
+column selection, blank-cell counts and an opt-in, stdio-only MCP tool
+(`export_subscribers`, which also needs `SUBSTACK_SUBSCRIBER_EXPORT_TOOL=1`). It
+has only been exercised against synthetic fixtures. Nothing here is a supported
+1.x interface until this design is reviewed and live-verified. Usage is in
+[Export subscribers to a local CSV](subscriber-export.md).
 
 ## Purpose
 
@@ -18,15 +21,17 @@ run. Completeness is best effort (see *Pagination and consistency*). The design 
 
 | Question (#148) | Decision |
 | --- | --- |
-| Surface | CLI only: `substack-mcp subscribers export`. No MCP tool, so subscriber rows never enter an assistant's context, transcript or client-side logs. |
-| Explicit consent | Three independent gates: the environment flag, `--confirm-subscriber-pii` on every run, and a required `--purpose`. Missing any one stops before a request. |
-| Stated purpose | `--purpose` (1–200 printable characters) is echoed in the stdout summary so the operator's own audit log records why the file exists. It is not written into the CSV. |
-| Projected fields | Default: `user_email_address`, `subscription_id`, `subscription_interval`, the same as `list_subscribers`. Optional `--include` groups reuse the `search_subscribers` groups: `activity_rating`, `created_at`, `flags`, `revenue`. Names, photos and user IDs are never projected, even though the upstream rows contain them. |
+| Surface | The local CLI `substack-mcp subscribers export`, and (#249) the opt-in `export_subscribers` tool on a local stdio server only. Both share `src/subscriber-export-run.ts`. The tool returns the same counts-only summary as the CLI, so subscriber rows never enter an assistant's context, transcript or client-side logs. The HTTP transport never registers the tool: a networked server writing files on its host is a different trust model. |
+| Explicit consent | Three independent gates: the environment flag, `--confirm-subscriber-pii` / `confirm_subscriber_pii: true` on every run, and a required purpose. The MCP tool needs a second operator flag. Missing any one stops before a request. An assistant can supply the per-call arguments, so the operator flags are the gates the assistant cannot bypass. |
+| Stated purpose | `--purpose` / `purpose` (1–200 printable characters) is echoed in the summary so the operator's own audit log records why the file exists. It is not written into the CSV. |
+| Projected fields | Default: `user_email_address`, `subscription_id`, `subscription_interval`, the same as `list_subscribers`. `--columns` / `columns` (#249) picks any subset of the `search_subscribers` projection in any order: those three, `activity_rating`, `created_at`, `revenue` and the four flags. `--include` groups stay as a shorthand. Names, photos and user IDs are never projected, even though the upstream rows contain them. |
+| Unavailable columns | Known names this export cannot write are refused before any request as `column_unavailable`, each with a reason: `excluded_by_policy` (names, photos, user IDs, `is_subscribed`) or `not_in_verified_source` (per-subscriber opens, clicks, open/click rates, last-open/click times, emails received, country, source). They are never written as blank columns, so a blank cell always means Substack returned null for that row; the summary's `null_cells` counts those per column. |
 | Output handling | Local file only, never stdout. The CSV is written with mode `0600` on POSIX (on Windows the file inherits the directory's ACLs, as with draft export) through a same-directory temporary file and published atomically, reusing the draft-export writer. An existing file is never replaced without `--force`; the target is checked before any request. Network destinations (`\\host\share`, `\\?\UNC\…`, `\\.\…` device paths, `//host/share`) are refused before any request as `network_output`. Mapped drive letters and mounted network filesystems (NFS, SMB mounts, synced folders) look like local paths and cannot be detected; the operator must choose a local disk. |
 | PII exposure | stdout and stderr carry counts, codes and static messages only. Upstream error text is discarded because it can echo request data. Tests assert that no fixture address appears in any output on success or failure. |
 | Bounds | 50 rows per request (the verified maximum); requests overlap by one row, so each later page adds 49. `--max-rows` defaults to 10,000 with a hard cap of 100,000. If more rows match, the run fails as `row_limit_exceeded`; it never truncates silently. |
 | Polling budget | See *Upstream surface* below: the prototype does not poll an async job. Its time budget is `--max-minutes` (default 30, maximum 120), checked before every request and every wait. Each request is abandoned when the remaining budget runs out, and the deadline is checked again just before the file is published. The publish itself (one atomic `link` or `rename`) is not interrupted: if that single local call is slow, the export can finish slightly past the budget. The file is still either fully published or absent. |
-| Filters | `--types free,paid,comp` only. Search, activity and date filters stay in `search_subscribers` until there is a concrete export use for them. |
+| Filters | (#249) Every `search_subscribers` filter: types, activity rating bounds, creation-date bounds and the name/email search, validated by the same schema before any request and re-checked against returned rows by the same code. The search term can itself be an address, so summaries echo only `"search": "redacted"`. |
+| Cancellation and progress | (#249) Cancelling an MCP call aborts the in-flight request or wait and writes nothing (`cancelled`). With a client progress token, each verified page reports rows read and the total count, and nothing else. One MCP export runs at a time per server (`export_in_progress`). |
 
 ## Upstream surface
 
@@ -99,7 +104,8 @@ Every request is a read. Retrying cannot cause a side effect.
 ## Failure modes
 
 Every failure prints one JSON envelope on stderr (`ok: false`, `code`,
-`pages_read`, optional HTTP `status`, `file_written`). Only `write_failed` can
+`pages_read`, optional HTTP `status`, `file_written`). The MCP tool returns the
+same fields as an error result, with exit codes omitted. Only `write_failed` can
 leave a file. The writer reports whether it published the CSV, and
 `file_written` repeats that: `true` when the CSV was published before the
 temporary copy's cleanup failed, `false` otherwise. A file another process
@@ -110,7 +116,8 @@ memory.
 | Code | Cause | Exit |
 | --- | --- | --- |
 | `export_disabled` | Environment flag not set to exactly `1` | 2 |
-| `invalid_arguments` | Missing consent, purpose or output; unknown option or group; `--output -` | 2 |
+| `invalid_arguments` | Missing consent, purpose or output; unknown option, group or column; invalid filter (`fields`); `--output -`; a relative MCP `output` | 2 |
+| `column_unavailable` | A requested column is known but cannot be exported (`unavailable_columns`) | 2 |
 | `output_unavailable` | Output exists without `--force`, or is a directory or symlink | 2 |
 | `network_output` | Output is a UNC, extended-UNC, device or `//host/share` path | 2 |
 | `publication_required` | Multiple publications and no `--publication` | 2 |
@@ -118,7 +125,10 @@ memory.
 | `row_limit_exceeded` | More matches than `--max-rows` | 1 |
 | `rate_limited` / `upstream_unavailable` | Retry budget or maximum wait exceeded | 1 |
 | `authentication` | Session rejected | 1 |
+| `reauthentication_required` | Substack's step-up 403; run `login --subscriber-access`. Not retried | 1 |
 | `deadline_exceeded` | Time budget reached, including a request still pending or a last page that arrived late | 1 |
+| `cancelled` | The MCP call was cancelled | 1 |
+| `export_in_progress` | Another MCP export is running in this server | 2 |
 | `inconsistent_snapshot` | A detected list change during the read | 1 |
 | `filter_rejected` / `filter_not_honored` / `invalid_subscriber_response` | Upstream contract violation | 1 |
 | `write_failed` | Writing or cleaning up the CSV failed; see `file_written` | 1 |
@@ -141,15 +151,20 @@ Substack's terms and applicable law. The prototype:
 - has no telemetry, as with the rest of the package ([PRIVACY.md](../PRIVACY.md)).
 
 The CSV guards spreadsheet formula injection: text cells starting with `=`, `+`,
-`-`, `@`, tab or carriage return get a leading `'`. Valid email addresses can
-start with `+` or `-`.
+`-`, `@`, tab, carriage return or line feed, or with whitespace before one of
+`= + - @`, get a leading `'`. Valid email addresses can start with `+` or `-`.
 
-## Prototype
+## Implementation
 
-- Engine: `src/api/subscriber-export.ts` (`collectSubscriberExport`, CSV
-  encoding), built on `SubscriberService.search`.
+- Engine: `src/api/subscriber-export.ts` (`collectSubscriberExport`, column
+  catalog, filter validation, CSV encoding), built on `SubscriberService.search`.
+- Shared run: `src/subscriber-export-run.ts` (destination preflight, atomic
+  write, counts-only summary and failure envelopes).
 - CLI: `src/subscriber-export-cli.ts`, routed from `substack-mcp subscribers export`.
-- Tests: `src/__tests__/subscriber-export.test.ts` replays synthetic pages in the
+- MCP tool: `src/subscriber-export-tool.ts`, registered from `src/index.ts` on
+  stdio only.
+- Tests: `src/__tests__/subscriber-export.test.ts`, `subscriber-export-write.test.ts`
+  and `subscriber-export-tool.test.ts` replay synthetic pages in the
   live-verified response shape from
   `src/__tests__/fixtures/subscriber-export-pages.json`. No live account was
   contacted.
@@ -165,6 +180,8 @@ SUBSTACK_EXPERIMENTAL_SUBSCRIBER_EXPORT=1 substack-mcp subscribers export \
 1. Maintainer-approved, read-only live run against a test publication. Record only
    counts, page timings and any 429s, never subscriber values. Confirm that
    `order_by: subscription_created_at` is stable for rows with equal timestamps.
-2. Decide whether to verify and adopt the async dashboard export for large lists.
-3. Add the command to `--help`, the operator CLI docs and the package docs list.
+2. Decide whether to verify and adopt the async dashboard export for large lists,
+   and whether it can supply the `not_in_verified_source` engagement columns.
+3. Add the command to `--help` and the operator CLI docs.
 4. Revisit the 10,000 default and 100,000 cap with real list sizes.
+5. Check how common MCP clients handle long tool calls, progress and cancellation.

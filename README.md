@@ -361,6 +361,19 @@ With history enabled, use `compare_publication_history` for changes across
 synced posts and `get_post_history` for one post's observations.
 See [setup, examples and storage](docs/publication-memory.md).
 
+### Optional subscriber export
+
+Experimental. With `SUBSTACK_EXPERIMENTAL_SUBSCRIBER_EXPORT=1`, `substack-mcp
+subscribers export` writes every matching subscriber, including email addresses,
+to one CSV file on your computer. It supports the `search_subscribers` filters,
+column selection (including the `activity_rating` engagement column) and
+per-column blank counts. Each run needs `--confirm-subscriber-pii` and a
+`--purpose`. Output is a counts-only summary; rows are never printed. On local
+stdio, also setting `SUBSTACK_SUBSCRIBER_EXPORT_TOOL=1` adds an
+`export_subscribers` tool with the same behavior. It is never offered over HTTP.
+See [subscriber export](docs/subscriber-export.md) for consent, file location
+and spreadsheet safety.
+
 ### Optional agent feedback
 
 On local stdio, `SUBSTACK_AGENT_FEEDBACK=1` adds a `send_feedback` tool and an

@@ -8,6 +8,23 @@ and the git tag history (`v0.1.0`–`v0.5.0`).
 
 ## [Unreleased]
 
+### Added
+- Subscriber export (#249, still experimental) gains every `search_subscribers` filter
+  (types, activity rating, creation dates, search), `--columns` to choose and order
+  columns, `--list-columns`, and per-column `null_cells` counts. Known columns it cannot
+  supply (names, user IDs, per-subscriber opens and clicks) are refused before any
+  request as `column_unavailable`, each with a reason, instead of being written blank.
+  Summaries add page-overlap `verification` and report a search term only as
+  `redacted`. A step-up 403 is reported as `reauthentication_required`. On local stdio,
+  `SUBSTACK_SUBSCRIBER_EXPORT_TOOL=1` together with the export flag adds an
+  `export_subscribers` tool that writes the same local CSV. It returns only the
+  counts-only summary, supports progress and cancellation, and is never registered on
+  HTTP or in the default catalog. Guide: `docs/subscriber-export.md`.
+
+### Changed
+- The subscriber export CSV formula guard also prefixes text cells that start with a
+  line feed, or with whitespace before `=`, `+`, `-` or `@`.
+
 ## [1.6.0] - 2026-12-13
 
 ### Added

@@ -19,10 +19,18 @@ function fixture(publicationCookie = true, auth = true) {
   const fetch = vi.fn(async () => auth ? Response.json({ posts: [] }) : new Response("example-failure-token", { status: 403 })); vi.stubGlobal("fetch", fetch);
   return { deps, cookies, goto, close, launch, fetch };
 }
-/** For tests that succeed after a few polls: skip real sleeps and use a generous deadline, so the
- * 50 ms window plus Windows' ~15 ms timer granularity can't expire before the expected poll. */
+/** For tests that succeed after a few polls: skip real sleeps so polling never waits on timers, and
+ * widen the 50 ms window (which Windows' ~15 ms timer granularity could exhaust) to a 30 s
+ * wall-clock deadline. The deadline stays finite on purpose: with a no-op sleep the poll loop only
+ * yields microtasks, so Vitest's own timeout cannot fire and an unbounded deadline would hang a
+ * regressed test instead of failing it. */
 function untimed<T extends object>(deps: T) {
-  return { ...deps, sleep: async () => {}, publicationWaitMs: 30_000 };
+  const sleep = vi.fn(async (_ms: number) => {});
+  return { ...deps, sleep, publicationWaitMs: 30_000 };
+}
+/** Path and connect.sid value sent by each fetch call, in order. */
+function requests(fetch: { mock: { calls: unknown[][] } }) {
+  return fetch.mock.calls.map(([url, init]) => [new URL(String(url)).pathname, /(?:^|;\s*)connect\.sid=([^;]*)/.exec(new Headers((init as RequestInit | undefined)?.headers).get("Cookie") ?? "")?.[1]]);
 }
 describe("browser login contract", () => {
   it.each([
@@ -213,8 +221,16 @@ describe("opt-in authenticated browser identity", () => {
     const f = verifiedFixture(); const originalCookies = f.cookies.getMockImplementation()!; let polls = 0;
     f.cookies.mockImplementation(async url => url === "https://substack.com" ? originalCookies(url) : [{ name: "connect.sid", domain: "example.com", value: ++polls <= 2 ? "example-stale-token" : "example-rotated-token" }]);
     f.fetch.mockImplementationOnce(async () => new Response("", { status: 401 }));
-    expect(await runLogin(["https://example.com", "--verify-identity"], f.deps)).toBe(0);
-    expect(f.fetch).toHaveBeenCalledTimes(3);
+    const deps = untimed(f.deps);
+    expect(await runLogin(["https://example.com", "--verify-identity"], deps)).toBe(0);
+    // The stale cookie's identity check fails, the unchanged stale cookie is not retried, and the
+    // rotated cookie is verified and then used for the draft read.
+    expect(requests(f.fetch)).toEqual([
+      ["/api/v1/user/profile/self", "example-stale-token"],
+      ["/api/v1/user/profile/self", "example-rotated-token"],
+      ["/api/v1/post_management/drafts", "example-rotated-token"],
+    ]);
+    expect(deps.sleep).toHaveBeenCalledTimes(2);
     expect(loadSession()).toMatchObject({ sessionToken: "example-rotated-token", userId: "42" });
   });
   it("still requires the publication's authenticated draft read after identity verification", async () => {

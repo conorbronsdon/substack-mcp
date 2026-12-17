@@ -30,6 +30,7 @@ const READ_TOOLS: ToolName[] = [
   "get_post_tags",
   "rank_posts",
   "get_publication_stats",
+  "get_audience_report",
   "get_growth_sources",
   "list_incoming_recommendations",
   "list_outgoing_recommendations",

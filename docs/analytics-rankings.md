@@ -9,7 +9,7 @@ statistics. It is a single read and never changes anything.
 
 | Input | Values | Default |
 | --- | --- | --- |
-| `metric` | `views`, `opened`, `sent`, `open_rate`, `click_through_rate`, `signups`, `subscribes`, `estimated_value`, `post_date` | `views` |
+| `metric` | `views`, `opened`, `sent`, `open_rate`, `click_through_rate`, `signups`, `subscribes`, `estimated_value`, `post_date`, `restacks`, `likes`, `shares`, `subscribers_finished_post`, `clicks`, `engagement_rate`, `signups_within_1_day`, `delivered`, `opens`, `unique_engagements` | `views` |
 | `direction` | `desc`, `asc` | `desc` |
 | `limit` | 1–20 | 10 |
 | `offset` | 0 or more | 0 |
@@ -20,6 +20,34 @@ anything else is rejected before a request is made. No filters are supported:
 an extra argument such as `section_id` is rejected rather than ignored, so a
 result is never presented as filtered when it is not. Substack rejects page
 sizes above 20.
+
+## Comparing performance
+
+On December 14, 2026, a read-only check requested each of the ten
+additional keys in both directions. For each key, the reported numeric
+values on the sampled pages included distinct values and were nondecreasing
+for ascending requests and nonincreasing for descending requests. This
+checks the requested field itself. For example, a clicks request was
+checked against clicks and an opens request against opens. It does not verify the placement of missing values. A request for 21 rows still returned HTTP 400. Each page also
+projects the dashboard counts for queued and dropped emails, complaints,
+free trials, upgrades, unsubscribes within one day, video views and
+minutes, and podcast downloads at 7, 30 and 90 days when available.
+The metrics object now has 39 fields. Clients should accept new metric names
+in each row's `metrics` object and `absent_metrics` list. The page field
+`unreported_in_page` counts rows with a null or absent ranking value.
+
+For example, set `limit: 20`, rank by views and compare `downloads_day30` within that page. This does not establish a global download ranking. Never treat
+absent metrics as zero.
+
+The 25 additional row metrics are shares, subscribers_finished_post, clicks,
+engagement_rate, signups_within_1_day, opens, unique_engagements, queued,
+dropped, complaints, founding_subscribes, annual_subscribes, monthly_subscribes,
+free_trials, free_to_paid_upgrades, subscriptions_within_1_day,
+unsubscribes_within_1_day, video_views, video_minutes_watched, downloads,
+downloads_day7, downloads_day30, downloads_day90, podcast_preview_downloads
+and podcast_preview_downloads_day30. Substack returns clicks and clicked as
+separate fields. Only clicks is sortable here. Neither field substitutes for
+the other. Their exact counting rules are undocumented.
 
 ## Result
 
@@ -39,11 +67,11 @@ Each row has its `rank` (position from `offset + 1`), `post_id`, `title`,
 
 ## Ordering and coverage
 
-Rows keep Substack's order; nothing is re-sorted. Checked on September 14, 2026:
+Rows keep Substack's order; nothing is re-sorted. Checked on September 14, 2026 for the original nine keys and December 14 for the ten additional keys:
 
-- Numeric values are correctly ordered in both directions for every accepted metric.
-- Rows missing a count field come last in descending order and first in ascending order.
-- For `open_rate` and `click_through_rate`, rows with a `null` rate are placed
+- Reported values were ordered by the requested key in both directions on the sampled pages.
+- For the original count keys, missing values came last in descending order and first in ascending order. Missing-value placement for the additional keys is unverified.
+- For `open_rate`, `engagement_rate` and `click_through_rate`, rows with a `null` rate may appear
   among the numeric rows, not at one end. Treat those positions as unranked.
 
 `total` is Substack's count for its email statistics list. It may exclude posts
@@ -57,7 +85,7 @@ ends continuation. An empty or short page before that point, or rows past
 ## Metric meanings
 
 Values are passed through as Substack reports them. Substack does not document
-the denominators or units of `open_rate` and `click_through_rate`, so this server
+the denominators or units of `open_rate`, `engagement_rate` and `click_through_rate`, so this server
 does not describe them as percentages of any particular count. `opened` and
 `sent` are Substack's own counts; they are not unique-reader counts unless
 Substack says so. `estimated_value` is Substack's estimate.

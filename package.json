@@ -1,6 +1,6 @@
 {
   "name": "@conorbronsdon/substack-mcp",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Safe creator operations for Substack: rich drafts, Notes, analytics, and consented subscribers. Long-form posts stay draft-only; Notes publish immediately.",
   "type": "module",
   "bin": {
@@ -87,6 +87,7 @@
     "docs/authoring.md",
     "docs/export.md",
     "docs/analytics-rankings.md",
+    "docs/audience.md",
     "docs/analytics-to-draft.md",
     "docs/editorial.md",
     "docs/remote-images.md",

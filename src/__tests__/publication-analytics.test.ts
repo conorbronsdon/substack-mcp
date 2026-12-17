@@ -123,6 +123,20 @@ async function connected(multi: boolean) {
   return { client, close: async () => { await client.close(); await server.close(); } };
 }
 describe("analytics MCP routing", () => {
+  it("routes private audience reports only to the selected publication", async () => {
+    const fetchMock = vi.fn(async () => Response.json({ rates: [] }));
+    vi.stubGlobal("fetch", fetchMock);
+    const c = await connected(true);
+    try {
+      const name = "get_audience_report";
+      const report = "retention_summary";
+      expect((await c.client.callTool({ name, arguments: { report } })).isError).toBe(true);
+      expect(fetchMock).not.toHaveBeenCalled();
+      const reply = await c.client.callTool({ name, arguments: { report, publication: "b" } });
+      expect(reply.structuredContent).toMatchObject({ publication: "b", status: "empty" });
+      expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("https://b.example/"), expect.anything());
+    } finally { await c.close(); }
+  });
   it("reports a reversed growth date range as invalid input without fetching", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);

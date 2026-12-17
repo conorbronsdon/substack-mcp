@@ -55,6 +55,20 @@ Prioritize additions against concrete creator questions and verifiable endpoint
 behavior as feedback arrives. Newsletter-user feedback is a post-release input,
 not a prerequisite for the stability release.
 
+## Upgrading to 1.7.0
+
+The default catalog contains 40 tools. Clients that cache schemas should refresh
+them and generate new draft plans before applying edits. The additional draft
+settings affect stale checks. Review native buttons, videos and settings in
+the Substack editor before publishing. Native post embeds and mentions can be
+preserved but cannot be inserted through this interface.
+
+[Audience reports](audience.md) return aggregate observations. An empty report
+does not imply zero activity. [Post rankings](analytics-rankings.md) keep the
+dashboard order. Clients should accept new metric names and distinguish missing
+values from zero. Reader research and the subscriber export tool are separate
+opt-ins for local stdio. The export CLI requires the experimental export flag. Exported CSV files can contain email addresses.
+
 ## Supported boundaries
 
 Long-form posts remain draft-only. Draft replacement requires a reviewed plan

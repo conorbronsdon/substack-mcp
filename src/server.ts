@@ -22,6 +22,7 @@ import { exportDraft, exportDraftInput, exportDraftOutput, draftEditorUrl } from
 import { publicationOutput } from "./api/publication.js";
 import { listTagsInput, postTagsInput, listTagsOutput, postTagsOutput } from "./api/tags.js";
 import { draftTagsShape, draftTagsInput, draftTagsOutput, DraftTagError, type DraftTagsInput } from "./api/draft-tags.js";
+import { audienceInput, audienceOutput, reportRequest } from "./api/audience.js";
 import { rankPostsInput, rankPostsOutput, RANK_MAX_LIMIT } from "./api/rankings.js";
 import { publicationStatsInput, publicationStatsOutput, growthSourcesInput, growthSourcesOutput, AnalyticsUnavailableError } from "./api/publication-analytics.js";
 import { SubstackAPIError, AuthenticationError } from "./utils/errors.js";
@@ -242,7 +243,7 @@ export function createServer(publications: PublicationConfig[], options: ServerO
   });
 
   registerTool("rank_posts", {
-    description: `Rank posts by one metric from Substack's dashboard email statistics: views, opened, sent, open_rate, click_through_rate, signups, subscribes, estimated_value or post_date, descending or ascending. Returns 10 rows by default, at most ${RANK_MAX_LIMIT} (Substack's page limit), with total and next_offset for continuation. One read; nothing is changed. Values are passed through as Substack reports them: this server does not recompute, fill in or estimate metrics, and Substack does not document rate denominators. Each row marks the ranked value as reported, null or absent; null and absent are not zero, and null rates can appear among numeric rows. For one post's stats by ID, use get_post_analytics.`,
+    description: `Rank posts by one metric from Substack's dashboard email statistics: choose a verified metric from the input enum, including reader completion, shares, likes, restacks and day-one signups, descending or ascending. Returns 10 rows by default, at most ${RANK_MAX_LIMIT} (Substack's page limit), with total and next_offset for continuation. One read; nothing is changed. Values are passed through as Substack reports them: this server does not recompute, fill in or estimate metrics, and Substack does not document rate denominators. Each row marks the ranked value as reported, null or absent; null and absent are not zero, and null rates can appear among numeric rows. For one post's stats by ID, use get_post_analytics.`,
     inputSchema: rankPostsInput.extend(publicationField()).strict(),
     outputSchema: rankPostsOutput.shape,
     annotations: buildAnnotations("rank_posts"),
@@ -275,6 +276,19 @@ export function createServer(publications: PublicationConfig[], options: ServerO
       if (error instanceof AnalyticsUnavailableError) return { isError: true, content: [{ type: "text" as const, text: JSON.stringify({ code: "analytics_unavailable", status: error.statusCode, message: "Substack did not provide dashboard statistics for this publication or account. No writes were attempted." }) }] };
       throw error;
     }
+  });
+
+  registerTool("get_audience_report", {
+    description: "Read one aggregate dashboard report for audience overlap, locations, retention, churn, referrals, network attribution, paid growth or time series. No subscriber identities. Empty and unsupported reports are distinct. Only retention and unsubscribe reports accept date ranges.",
+    inputSchema: audienceInput.extend(publicationField()).strict(),
+    outputSchema: audienceOutput.shape,
+    annotations: buildAnnotations("get_audience_report"),
+  }, async ({ publication, ...input }) => {
+    const parsed = audienceInput.safeParse(input);
+    if (!parsed.success || !reportRequest(parsed.data)) return invalidInput("Check the report, limit and date window. No reads attempted.", {});
+    const data = await clientFor(publication).audienceReport(parsed.data);
+    const result = audienceOutput.parse({ ...data, publication: publication ?? pubKeys[0] });
+    return { structuredContent: result, content: [{ type: "text" as const, text: JSON.stringify(result) }] };
   });
 
   registerTool("get_growth_sources", {

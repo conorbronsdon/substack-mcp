@@ -18,7 +18,7 @@ Network destinations (\\\\host\\share, \\\\?\\UNC\\..., //host/share) are refuse
 Filters match search_subscribers. --columns picks and orders columns (default ${DEFAULT_EXPORT_COLUMNS.join(",")}); --list-columns shows what is available and what is not, offline.
 Reads matching rows oldest-first through the subscriber-stats search, one overlapping page of 50 per second by default. Completeness is best effort:
 it writes nothing if any page fails, it detects the list changing during the read, the time budget runs out, or more rows match than --max-rows
-(default ${DEFAULT_EXPORT_BUDGET.maxRows}). stdout gets a summary with counts only.
+(default ${DEFAULT_EXPORT_BUDGET.maxRows}). The summary on stdout includes the file path, purpose, columns and counts. Subscriber rows stay in the CSV.
 See docs/subscriber-export.md.`;
 
 interface Options { output: string; purpose: string; force: boolean; publication?: string; maxRows: number; maxMinutes: number; filters: ExportFilters; columns: ExportColumn[] }

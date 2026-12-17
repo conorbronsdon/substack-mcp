@@ -870,6 +870,157 @@ exports[`stable output contracts > classifies any public schema drift as potenti
     },
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "from_date": {
+          "description": "UTC start for retention and unsubscribes only. Supply both dates or neither.",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "type": "string",
+        },
+        "limit": {
+          "default": 100,
+          "description": "Maximum projected rows. Overlap accepts at most 100.",
+          "maximum": 500,
+          "minimum": 1,
+          "type": "integer",
+        },
+        "publication": {
+          "description": "Which publication to operate on. One of: first (First), second (Second).",
+          "enum": [
+            "first",
+            "second",
+          ],
+          "type": "string",
+        },
+        "report": {
+          "enum": [
+            "audience_overlap",
+            "audience_locations",
+            "retention",
+            "retention_summary",
+            "unsubscribes",
+            "unsubscribes_timeseries",
+            "referrals_summary",
+            "referrals_leaderboard",
+            "network_attribution",
+            "paid_growth",
+            "subscribers_timeseries",
+            "followers_timeseries",
+            "arr_timeseries",
+          ],
+          "type": "string",
+        },
+        "to_date": {
+          "description": "Inclusive UTC end. At most 366 days.",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "type": "string",
+        },
+      },
+      "required": [
+        "report",
+        "publication",
+      ],
+      "type": "object",
+    },
+    "name": "get_audience_report",
+    "outputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "limitations": {
+          "type": "string",
+        },
+        "publication": {
+          "type": "string",
+        },
+        "report": {
+          "enum": [
+            "audience_overlap",
+            "audience_locations",
+            "retention",
+            "retention_summary",
+            "unsubscribes",
+            "unsubscribes_timeseries",
+            "referrals_summary",
+            "referrals_leaderboard",
+            "network_attribution",
+            "paid_growth",
+            "subscribers_timeseries",
+            "followers_timeseries",
+            "arr_timeseries",
+          ],
+          "type": "string",
+        },
+        "returned": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer",
+        },
+        "rows": {
+          "items": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "maxLength": 250,
+                  "minLength": 1,
+                  "type": "string",
+                },
+                {
+                  "type": "number",
+                },
+                {
+                  "type": "null",
+                },
+              ],
+            },
+            "propertyNames": {
+              "type": "string",
+            },
+            "type": "object",
+          },
+          "maxItems": 500,
+          "type": "array",
+        },
+        "status": {
+          "enum": [
+            "available",
+            "empty",
+            "unsupported_shape",
+          ],
+          "type": "string",
+        },
+        "truncated": {
+          "type": "boolean",
+        },
+        "units": {
+          "type": "string",
+        },
+        "window": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "publication",
+        "report",
+        "window",
+        "units",
+        "rows",
+        "returned",
+        "truncated",
+        "status",
+        "limitations",
+      ],
+      "type": "object",
+    },
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+    },
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
       "properties": {
         "draft_id": {
           "description": "The draft ID to retrieve",
@@ -6080,6 +6231,16 @@ exports[`stable output contracts > classifies any public schema drift as potenti
             "subscribes",
             "estimated_value",
             "post_date",
+            "restacks",
+            "likes",
+            "shares",
+            "subscribers_finished_post",
+            "clicks",
+            "engagement_rate",
+            "signups_within_1_day",
+            "delivered",
+            "opens",
+            "unique_engagements",
           ],
           "type": "string",
         },
@@ -6134,6 +6295,16 @@ exports[`stable output contracts > classifies any public schema drift as potenti
             "subscribes",
             "estimated_value",
             "post_date",
+            "restacks",
+            "likes",
+            "shares",
+            "subscribers_finished_post",
+            "clicks",
+            "engagement_rate",
+            "signups_within_1_day",
+            "delivered",
+            "opens",
+            "unique_engagements",
           ],
           "type": "string",
         },
@@ -6187,6 +6358,31 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                     "likes",
                     "comments",
                     "restacks",
+                    "shares",
+                    "subscribers_finished_post",
+                    "clicks",
+                    "engagement_rate",
+                    "signups_within_1_day",
+                    "opens",
+                    "unique_engagements",
+                    "queued",
+                    "dropped",
+                    "complaints",
+                    "founding_subscribes",
+                    "annual_subscribes",
+                    "monthly_subscribes",
+                    "free_trials",
+                    "free_to_paid_upgrades",
+                    "subscriptions_within_1_day",
+                    "unsubscribes_within_1_day",
+                    "video_views",
+                    "video_minutes_watched",
+                    "downloads",
+                    "downloads_day7",
+                    "downloads_day30",
+                    "downloads_day90",
+                    "podcast_preview_downloads",
+                    "podcast_preview_downloads_day30",
                   ],
                   "type": "string",
                 },
@@ -6195,6 +6391,12 @@ exports[`stable output contracts > classifies any public schema drift as potenti
               "metrics": {
                 "additionalProperties": false,
                 "properties": {
+                  "annual_subscribes": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
                   "click_through_rate": {
                     "type": [
                       "number",
@@ -6207,7 +6409,19 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                       "null",
                     ],
                   },
+                  "clicks": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
                   "comments": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "complaints": {
                     "type": [
                       "number",
                       "null",
@@ -6219,13 +6433,73 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                       "null",
                     ],
                   },
+                  "downloads": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "downloads_day30": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "downloads_day7": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "downloads_day90": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "dropped": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "engagement_rate": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
                   "estimated_value": {
                     "type": [
                       "number",
                       "null",
                     ],
                   },
+                  "founding_subscribes": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "free_to_paid_upgrades": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "free_trials": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
                   "likes": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "monthly_subscribes": {
                     "type": [
                       "number",
                       "null",
@@ -6243,6 +6517,30 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                       "null",
                     ],
                   },
+                  "opens": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "podcast_preview_downloads": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "podcast_preview_downloads_day30": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "queued": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
                   "restacks": {
                     "type": [
                       "number",
@@ -6255,7 +6553,25 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                       "null",
                     ],
                   },
+                  "shares": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
                   "signups": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "signups_within_1_day": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "subscribers_finished_post": {
                     "type": [
                       "number",
                       "null",
@@ -6267,7 +6583,37 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                       "null",
                     ],
                   },
+                  "subscriptions_within_1_day": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "unique_engagements": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
                   "unsubscribes": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "unsubscribes_within_1_day": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "video_minutes_watched": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "video_views": {
                     "type": [
                       "number",
                       "null",
@@ -6295,6 +6641,31 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                   "likes",
                   "comments",
                   "restacks",
+                  "shares",
+                  "subscribers_finished_post",
+                  "clicks",
+                  "engagement_rate",
+                  "signups_within_1_day",
+                  "opens",
+                  "unique_engagements",
+                  "queued",
+                  "dropped",
+                  "complaints",
+                  "founding_subscribes",
+                  "annual_subscribes",
+                  "monthly_subscribes",
+                  "free_trials",
+                  "free_to_paid_upgrades",
+                  "subscriptions_within_1_day",
+                  "unsubscribes_within_1_day",
+                  "video_views",
+                  "video_minutes_watched",
+                  "downloads",
+                  "downloads_day7",
+                  "downloads_day30",
+                  "downloads_day90",
+                  "podcast_preview_downloads",
+                  "podcast_preview_downloads_day30",
                 ],
                 "type": "object",
               },
@@ -8559,6 +8930,148 @@ exports[`stable output contracts > classifies any public schema drift as potenti
     },
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "from_date": {
+          "description": "UTC start for retention and unsubscribes only. Supply both dates or neither.",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "type": "string",
+        },
+        "limit": {
+          "default": 100,
+          "description": "Maximum projected rows. Overlap accepts at most 100.",
+          "maximum": 500,
+          "minimum": 1,
+          "type": "integer",
+        },
+        "report": {
+          "enum": [
+            "audience_overlap",
+            "audience_locations",
+            "retention",
+            "retention_summary",
+            "unsubscribes",
+            "unsubscribes_timeseries",
+            "referrals_summary",
+            "referrals_leaderboard",
+            "network_attribution",
+            "paid_growth",
+            "subscribers_timeseries",
+            "followers_timeseries",
+            "arr_timeseries",
+          ],
+          "type": "string",
+        },
+        "to_date": {
+          "description": "Inclusive UTC end. At most 366 days.",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "type": "string",
+        },
+      },
+      "required": [
+        "report",
+      ],
+      "type": "object",
+    },
+    "name": "get_audience_report",
+    "outputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "limitations": {
+          "type": "string",
+        },
+        "publication": {
+          "type": "string",
+        },
+        "report": {
+          "enum": [
+            "audience_overlap",
+            "audience_locations",
+            "retention",
+            "retention_summary",
+            "unsubscribes",
+            "unsubscribes_timeseries",
+            "referrals_summary",
+            "referrals_leaderboard",
+            "network_attribution",
+            "paid_growth",
+            "subscribers_timeseries",
+            "followers_timeseries",
+            "arr_timeseries",
+          ],
+          "type": "string",
+        },
+        "returned": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer",
+        },
+        "rows": {
+          "items": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "maxLength": 250,
+                  "minLength": 1,
+                  "type": "string",
+                },
+                {
+                  "type": "number",
+                },
+                {
+                  "type": "null",
+                },
+              ],
+            },
+            "propertyNames": {
+              "type": "string",
+            },
+            "type": "object",
+          },
+          "maxItems": 500,
+          "type": "array",
+        },
+        "status": {
+          "enum": [
+            "available",
+            "empty",
+            "unsupported_shape",
+          ],
+          "type": "string",
+        },
+        "truncated": {
+          "type": "boolean",
+        },
+        "units": {
+          "type": "string",
+        },
+        "window": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "publication",
+        "report",
+        "window",
+        "units",
+        "rows",
+        "returned",
+        "truncated",
+        "status",
+        "limitations",
+      ],
+      "type": "object",
+    },
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+    },
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
       "properties": {
         "draft_id": {
           "description": "The draft ID to retrieve",
@@ -13504,6 +14017,16 @@ exports[`stable output contracts > classifies any public schema drift as potenti
             "subscribes",
             "estimated_value",
             "post_date",
+            "restacks",
+            "likes",
+            "shares",
+            "subscribers_finished_post",
+            "clicks",
+            "engagement_rate",
+            "signups_within_1_day",
+            "delivered",
+            "opens",
+            "unique_engagements",
           ],
           "type": "string",
         },
@@ -13547,6 +14070,16 @@ exports[`stable output contracts > classifies any public schema drift as potenti
             "subscribes",
             "estimated_value",
             "post_date",
+            "restacks",
+            "likes",
+            "shares",
+            "subscribers_finished_post",
+            "clicks",
+            "engagement_rate",
+            "signups_within_1_day",
+            "delivered",
+            "opens",
+            "unique_engagements",
           ],
           "type": "string",
         },
@@ -13600,6 +14133,31 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                     "likes",
                     "comments",
                     "restacks",
+                    "shares",
+                    "subscribers_finished_post",
+                    "clicks",
+                    "engagement_rate",
+                    "signups_within_1_day",
+                    "opens",
+                    "unique_engagements",
+                    "queued",
+                    "dropped",
+                    "complaints",
+                    "founding_subscribes",
+                    "annual_subscribes",
+                    "monthly_subscribes",
+                    "free_trials",
+                    "free_to_paid_upgrades",
+                    "subscriptions_within_1_day",
+                    "unsubscribes_within_1_day",
+                    "video_views",
+                    "video_minutes_watched",
+                    "downloads",
+                    "downloads_day7",
+                    "downloads_day30",
+                    "downloads_day90",
+                    "podcast_preview_downloads",
+                    "podcast_preview_downloads_day30",
                   ],
                   "type": "string",
                 },
@@ -13608,6 +14166,12 @@ exports[`stable output contracts > classifies any public schema drift as potenti
               "metrics": {
                 "additionalProperties": false,
                 "properties": {
+                  "annual_subscribes": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
                   "click_through_rate": {
                     "type": [
                       "number",
@@ -13620,7 +14184,19 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                       "null",
                     ],
                   },
+                  "clicks": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
                   "comments": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "complaints": {
                     "type": [
                       "number",
                       "null",
@@ -13632,13 +14208,73 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                       "null",
                     ],
                   },
+                  "downloads": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "downloads_day30": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "downloads_day7": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "downloads_day90": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "dropped": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "engagement_rate": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
                   "estimated_value": {
                     "type": [
                       "number",
                       "null",
                     ],
                   },
+                  "founding_subscribes": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "free_to_paid_upgrades": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "free_trials": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
                   "likes": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "monthly_subscribes": {
                     "type": [
                       "number",
                       "null",
@@ -13656,6 +14292,30 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                       "null",
                     ],
                   },
+                  "opens": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "podcast_preview_downloads": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "podcast_preview_downloads_day30": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "queued": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
                   "restacks": {
                     "type": [
                       "number",
@@ -13668,7 +14328,25 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                       "null",
                     ],
                   },
+                  "shares": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
                   "signups": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "signups_within_1_day": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "subscribers_finished_post": {
                     "type": [
                       "number",
                       "null",
@@ -13680,7 +14358,37 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                       "null",
                     ],
                   },
+                  "subscriptions_within_1_day": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "unique_engagements": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
                   "unsubscribes": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "unsubscribes_within_1_day": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "video_minutes_watched": {
+                    "type": [
+                      "number",
+                      "null",
+                    ],
+                  },
+                  "video_views": {
                     "type": [
                       "number",
                       "null",
@@ -13708,6 +14416,31 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                   "likes",
                   "comments",
                   "restacks",
+                  "shares",
+                  "subscribers_finished_post",
+                  "clicks",
+                  "engagement_rate",
+                  "signups_within_1_day",
+                  "opens",
+                  "unique_engagements",
+                  "queued",
+                  "dropped",
+                  "complaints",
+                  "founding_subscribes",
+                  "annual_subscribes",
+                  "monthly_subscribes",
+                  "free_trials",
+                  "free_to_paid_upgrades",
+                  "subscriptions_within_1_day",
+                  "unsubscribes_within_1_day",
+                  "video_views",
+                  "video_minutes_watched",
+                  "downloads",
+                  "downloads_day7",
+                  "downloads_day30",
+                  "downloads_day90",
+                  "podcast_preview_downloads",
+                  "podcast_preview_downloads_day30",
                 ],
                 "type": "object",
               },

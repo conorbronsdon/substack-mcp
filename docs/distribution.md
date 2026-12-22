@@ -1,7 +1,7 @@
 # Distribution inventory
 
-Maintainer: Conor Bronsdon. Package artifacts reflect the verified 1.3.0 release
-(September 24, 2026 UTC). Directory listings were last fully checked on September 14;
+Maintainer: Conor Bronsdon. Package artifacts reflect the verified 1.7.0 release
+(published December 15, 2026 UTC; rechecked December 21). Directory listings were last fully checked on September 14;
 Glama was rechecked on September 24. Other rows retain their September 8 verification. This is a dated
 status record, not a promise that third-party indexes have refreshed. npm
 remains the canonical package. Release artifacts are verified by the Publish
@@ -13,10 +13,10 @@ workflow; directory admission and social publication are tracked separately in
 
 | Destination / identity | Current status | Update or verification route |
 | --- | --- | --- |
-| [npm: @conorbronsdon/substack-mcp](https://www.npmjs.com/package/@conorbronsdon/substack-mcp) | Published; canonical install. `latest` is 1.3.0 (verified September 24, 02:50 UTC), with `gitHead` matching release merge commit `767e89e`; a clean install lists 34 tools | Publish workflow; verify version, integrity and installed package |
-| MCP Registry: `io.github.conorbronsdon/substack-mcp` | Published; version updates automated. 1.3.0 is the active latest entry (verified September 24 UTC) | Publish workflow; query registry identity/version after release. The search index can lag a few minutes |
-| [GitHub releases](https://github.com/conorbronsdon/substack-mcp/releases) | Published; automated version releases. `v1.3.0` targets `767e89e` | Verify tag source and release notes |
-| GHCR: `ghcr.io/conorbronsdon/substack-mcp` | `1.3.0` is anonymously readable and was published with attestations by the Publish workflow (September 24). Earlier: 1.2.0 resolves to `sha256:dd413f3390c2…`; 1.1.1 is attested; the 1.1.0 image has no attestations | Publish workflow, package visibility, anonymous digest check and `gh attestation verify`; [guide](containers.md) |
+| [npm: @conorbronsdon/substack-mcp](https://www.npmjs.com/package/@conorbronsdon/substack-mcp) | Published; canonical install. `latest` is 1.7.0 (published December 15, 17:20 UTC; verified December 21), with `gitHead` matching release commit `5722b07`; a clean install lists 40 tools | Publish workflow; verify version, integrity and installed package |
+| MCP Registry: `io.github.conorbronsdon/substack-mcp` | Published; version updates automated. 1.7.0 is the active latest entry (published December 15, 17:20 UTC; verified December 21) | Publish workflow; query registry identity/version after release. The search index can lag a few minutes |
+| [GitHub releases](https://github.com/conorbronsdon/substack-mcp/releases) | Published; automated version releases. `v1.7.0` targets `5722b07` | Verify tag source and release notes |
+| GHCR: `ghcr.io/conorbronsdon/substack-mcp` | `1.7.0` and `latest` resolve to `sha256:6bfa23b978c4…` and are anonymously readable; SLSA provenance and SPDX SBOM attestations verify against release commit `5722b07` (checked December 21). 1.3.0 was published with attestations on September 24. Earlier: 1.2.0 resolves to `sha256:dd413f3390c2…`; 1.1.1 is attested; the 1.1.0 image has no attestations | Publish workflow, package visibility, anonymous digest check and `gh attestation verify`; [guide](containers.md) |
 | Docker Hub | No image advertised; follow-up destination | Maintainer must choose namespace and verify publication before listing an image |
 | [Product documentation](https://github.com/conorbronsdon/substack-mcp#readme) | Maintained with source | README, [workflow tutorial](workflow.md), demo and compatibility checks |
 | Claude Code | Repository marketplace and plugin available. Submitted to Anthropic's community plugin directory on September 23 as "Newsletter Creator Tools" (the form disallows brand names the submitter does not own); pending review | [Plugin installation](plugins.md); synchronized manifest and connection check; approval appears in `anthropics/claude-plugins-community` |
@@ -66,7 +66,7 @@ sent. Replace the version with the current npm release when submitting.
 > review in Substack; Notes publish immediately.
 >
 > - Repository: https://github.com/conorbronsdon/substack-mcp
-> - Package: `@conorbronsdon/substack-mcp` (npm, version 1.3.0)
+> - Package: `@conorbronsdon/substack-mcp` (npm, version 1.7.0)
 > - MCP Registry name: `io.github.conorbronsdon/substack-mcp`
 > - Transport: local stdio (`npx -y @conorbronsdon/substack-mcp`); optional
 >   self-hosted Streamable HTTP
@@ -78,7 +78,8 @@ sent. Replace the version with the current npm release when submitting.
 
 For LobeHub and MCP Market, send the text above and ask for the listed version
 and setup instructions to be refreshed from the current README. For Glama, request
-a reindex from listing management so the 1.3.0 tool catalog (34 tools) appears.
+a reindex from listing management so the current tool catalog appears (40 tools
+in 1.7.0).
 
 ## Adoption baseline (September 24, 2026, 04:08 UTC)
 

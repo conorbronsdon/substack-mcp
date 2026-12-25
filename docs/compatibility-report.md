@@ -147,7 +147,7 @@ a reproducible row here. That write is outside this read-only kit.
 | Install, Node or configuration failure before handshake | Setup | Tier or endpoint incompatibility |
 | Initialize/catalog fails, process exits, framing or connection error | Client/transport; note phase | That Substack rejected the account |
 | Read returns 401 | Authentication candidate; record status | Account identity or a tier restriction |
-| Read returns 403 | Permission/authentication/blocking ambiguity | A paid-plan requirement. The generic API maps both 401 and 403 to `AuthenticationError` |
+| Read returns 403 | Permission/authentication/blocking ambiguity | A paid-plan requirement. The generic API maps both 401 and 403 to `AuthenticationError`; record its [`auth_reason`](errors.md#authentication-reasons) |
 | Analytics-specific unavailable code | Endpoint/permission candidate; record code and status | That all reads or all accounts of that tier fail |
 | 429, timeout, 5xx, unexpected HTML or malformed response | Rate limit / availability / response contract | Permanent client or tier incompatibility |
 | Read succeeds | Observed workflow only | Writes, identity, role, other tiers or browser login |

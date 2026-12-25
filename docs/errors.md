@@ -4,12 +4,30 @@ API failures are mapped to a typed error hierarchy (`SubstackAPIError` base, wit
 
 | Class | Status | Triggered by |
 |---|---|---|
-| `AuthenticationError` | 401/403 | Expired/invalid session token, or a Cloudflare `error code: 1010` block (see [Custom domains & Cloudflare](../README.md#custom-domains--cloudflare)) |
+| `AuthenticationError` | 401/403 | A rejected session or a refused request; `auth_reason` says which (see [Authentication reasons](#authentication-reasons)) |
 | `RateLimitError` | 429 | Too many requests against the Substack API in a short window |
 | `ValidationError` | 400 | Malformed or invalid arguments passed to a tool (e.g. a missing required field) |
 | `NotFoundError` | 404 | The referenced draft, post, or note doesn't exist |
 | `ServerError` | 5xx | Failure on Substack's side |
 | `TimeoutError` | 408 (synthetic) | The request hit the client's own deadline — no response arrived, so there is no real status to report (see [Request timeout](../README.md#request-timeout)) |
 | `SubstackAPIError` | any other status | Fallback for unmapped status codes |
+
+## Authentication reasons
+
+Tool errors for a 401 or 403 carry an `auth_reason`. These labels are this server's own, not Substack's wording. The two `forbidden` labels go by the declared `Content-Type`, not by checking the body. The response body is never repeated.
+
+| `auth_reason` | Response | What to do |
+|---|---|---|
+| `invalid_or_expired` | Any 401 | Sign in again with `substack-mcp login`, or copy a fresh cookie |
+| `reauthentication_required` | A 403 whose JSON says a recent sign-in is needed | Run `substack-mcp login --subscriber-access` |
+| `forbidden` | Any other 403 with a JSON content type | Check whether other signed-in calls work (below) |
+| `forbidden_non_json` | A 403 with any other content type, or none. Often a proxy such as Cloudflare blocking the request, including `error code: 1010` | Check whether other signed-in calls work (below), then see [Custom domains & Cloudflare](../README.md#custom-domains--cloudflare) |
+
+A 403 does not say why the request was refused. Run `substack-mcp doctor --check-auth` or list your drafts with the same session:
+
+- If those fail too, the session may have expired, or it may belong to a different host. A custom domain answers 403 to a `substack.com` session.
+- If they work, the session is probably fine and Substack or a proxy refused that one action. A new token is unlikely to help. When reporting it, include `auth_reason` and the tool name, never the cookie.
+
+Up to and including 1.7.0, every 403 except `reauthentication_required` was reported as `invalid_or_expired`.
 
 Substack error response bodies are inconsistent — sometimes JSON (`{"error": "..."}` or `{"errors": [...]}`), sometimes plain text, and sometimes a large Cloudflare HTML block page. `extractErrorDetail` handles all three: it tries `JSON.parse` first, falls back to the raw text (trimmed and capped at ~500 characters so a multi-KB HTML page doesn't become the whole error message), and only uses a generic fallback string if the body is empty.

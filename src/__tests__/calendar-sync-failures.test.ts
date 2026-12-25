@@ -21,8 +21,8 @@ describe("Substack reauthentication 403", () => {
     expect(error.message).toContain("reauthentication_required");
   });
 
-  it("keeps the expired-session reason for other 401/403 responses", () => {
-    expect((mapHttpStatusToError(403, "Forbidden", "/api") as AuthenticationError).reason).toBe("invalid_or_expired");
+  it("keeps the expired-session reason for a 401 and calls other 403s forbidden", () => {
+    expect((mapHttpStatusToError(403, "Forbidden", "/api") as AuthenticationError).reason).toBe("forbidden");
     expect((mapHttpStatusToError(401, REAUTH_DETAIL, "/api") as AuthenticationError).reason).toBe("invalid_or_expired");
   });
 });
@@ -61,7 +61,7 @@ describe("Substack reauthentication 403 through the request layer", () => {
     const started = performance.now();
     const error = await requestJson(url, {}, 30000).catch(e => e) as AuthenticationError;
     const elapsed = performance.now() - started;
-    expect(error.reason).toBe("invalid_or_expired");
+    expect(error.reason).toBe("forbidden");
     expect(elapsed).toBeGreaterThanOrEqual(1900);
     expect(elapsed).toBeLessThan(2600);
     expect(cancel).toHaveBeenCalled();
@@ -77,7 +77,7 @@ describe("Substack reauthentication 403 through the request layer", () => {
     } }, { highWaterMark: 0 });
     vi.stubGlobal("fetch", vi.fn(async () => new Response(body, { status: 403, headers: json })));
     const error = await requestJson(url, {}, 30000).catch(e => e) as AuthenticationError;
-    expect(error.reason).toBe("invalid_or_expired");
+    expect(error.reason).toBe("forbidden");
     expect(error.statusCode).toBe(403);
   });
 
@@ -87,7 +87,7 @@ describe("Substack reauthentication 403 through the request layer", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(endless, { status: 403, headers: json })));
     const started = performance.now();
     const error = await requestJson(url, {}, 30000).catch(e => e) as AuthenticationError;
-    expect(error.reason).toBe("invalid_or_expired");
+    expect(error.reason).toBe("forbidden");
     expect(performance.now() - started).toBeLessThan(1000);
     expect(pulls).toBeLessThanOrEqual(4100); // the cap plus the stream's one-chunk read-ahead
   });
@@ -98,7 +98,7 @@ describe("Substack reauthentication 403 through the request layer", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(sized(4096), { status: 403, headers: json })));
     expect(((await requestJson(url).catch(e => e)) as AuthenticationError).reason).toBe("reauthentication_required");
     vi.stubGlobal("fetch", vi.fn(async () => new Response(sized(4097), { status: 403, headers: json })));
-    expect(((await requestJson(url).catch(e => e)) as AuthenticationError).reason).toBe("invalid_or_expired");
+    expect(((await requestJson(url).catch(e => e)) as AuthenticationError).reason).toBe("forbidden");
   });
 
   it("propagates caller cancellation during the probe instead of reporting a 403", async () => {
@@ -127,15 +127,15 @@ describe("Substack reauthentication 403 through the request layer", () => {
     const cancel = vi.fn();
     vi.stubGlobal("fetch", vi.fn(async () => new Response(new ReadableStream({ cancel }), { status: 403 })));
     const error = await requestJson(url).catch(e => e) as AuthenticationError;
-    expect(error.reason).toBe("invalid_or_expired");
+    expect(error.reason).toBe("forbidden_non_json");
     expect(cancel).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps other 401/403 bodies as invalid_or_expired", async () => {
-    for (const [status, body] of [[403, "Forbidden"], [401, live], [403, ""]] as const) {
+  it("labels unread bodies by status, never by their text", async () => {
+    for (const [status, body, reason] of [[403, "Forbidden", "forbidden_non_json"], [401, live, "invalid_or_expired"], [403, "", "forbidden_non_json"]] as const) {
       vi.stubGlobal("fetch", vi.fn(async () => new Response(body, { status })));
       const error = await requestJson(url).catch(e => e) as AuthenticationError;
-      expect(error.reason).toBe("invalid_or_expired");
+      expect(error.reason).toBe(reason);
     }
   });
 });

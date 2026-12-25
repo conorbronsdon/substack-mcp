@@ -261,7 +261,8 @@ they do not update later.
 }
 ~~~
 
-- `find` must occur exactly once, in a paragraph or heading, in text without
+- `find` must occur exactly once in the visible text, counting repeats split by
+  formatting. It must sit in a paragraph or heading, in text without
   formatting. Text inside a link, bold or any other mark is refused with
   `unsafe_mention`, as is text that overlaps another mention.
 - `handle` is the person's public Substack handle without `@`. The plan reads that

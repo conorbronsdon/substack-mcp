@@ -175,6 +175,20 @@ describe("mentions", () => {
     const [a, b] = receipt.resolved_nodes!.map(value => JSON.stringify(value));
     expect(client.writeDraft).toHaveBeenCalledExactlyOnceWith(42, { draft_body: `{"type":"doc","content":[{"type":"opaque","attrs":{"label":"Jane Example"}},{"type":"paragraph","content":[${a}]},{"type":"paragraph","content":[${b}]}]}` });
   });
+  it.each([
+    ["repeated across formatting", '{"type":"text","text":"@jane"},{"type":"hard_break"},{"type":"text","text":"@ja"},{"type":"text","marks":[{"type":"strong"}],"text":"ne"}'],
+    ["only split by formatting", '{"type":"text","text":"@ja"},{"type":"text","marks":[{"type":"strong"}],"text":"ne"}'],
+    ["repeated in one run", '{"type":"text","text":"@jane@jane"}'],
+  ])("refuses visible text that is %s", async (_name, content) => {
+    publicServer();
+    const source = `{"type":"doc","content":[{"type":"paragraph","content":[${content}]}]}`;
+    await expect(planDraftUpdate(draft(source), mentionChange, "example", resolver())).rejects.toMatchObject({ code: "unsafe_mention" });
+  });
+  it("does not join text across a line break", async () => {
+    publicServer();
+    const source = '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"@jane"},{"type":"hard_break"},{"type":"text","text":"@ja"},{"type":"hard_break"},{"type":"text","text":"ne"}]}]}';
+    expect((await planDraftUpdate(draft(source), mentionChange, "example", resolver())).receipt.resolved_nodes).toHaveLength(1);
+  });
   it("refuses overlap", async () => {
     publicServer();
     const overlap = [{ find: "@jane", handle: "janeexample" }, { find: "jane and", handle: "janeexample" }];

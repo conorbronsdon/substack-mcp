@@ -23,14 +23,14 @@ export function insertNativeMentions(body: string | null, inserts: MentionInsert
   if (!body || nodes.length !== inserts.length) return;
   const parsed = nativeTextRuns(body);
   if (!parsed) return;
+  const visible = joinedText(parsed.runs);
   const matches = new Map<TextRun, { start: number; end: number; node: MentionNode }[]>();
   const previews: z.output<typeof mentionPreviews> = [];
   for (const [i, { find, handle }] of inserts.entries()) {
-    const found = parsed.runs.filter(run => run.text.includes(find));
-    const run = found[0];
-    if (found.length !== 1 || !run.editable || Object.keys(run.node).sort().join() !== "text,type") return;
+    if (visible.reduce((total, text) => total + occurrences(text, find), 0) !== 1) return;
+    const run = parsed.runs.find(candidate => candidate.text.includes(find));
+    if (!run?.editable || Object.keys(run.node).sort().join() !== "text,type") return;
     const start = run.text.indexOf(find), end = start + find.length;
-    if (run.text.indexOf(find, start + 1) >= 0) return;
     const group = matches.get(run) ?? [];
     if (group.some(other => start < other.end && end > other.start)) return;
     group.push({ start, end, node: nodes[i] });
@@ -59,6 +59,22 @@ export function insertNativeMentions(body: string | null, inserts: MentionInsert
   }
   if (updated.length > limit || JSON.stringify(JSON.parse(updated)) !== JSON.stringify(parsed.doc)) return;
   return { updated, previews };
+}
+
+/** Text as a reader sees it: neighboring text nodes joined, so a repeat split by formatting still counts. */
+function joinedText(runs: TextRun[]): string[] {
+  const joined: string[] = [];
+  runs.forEach((run, i) => {
+    const previous = runs[i - 1];
+    if (previous?.siblings === run.siblings && previous.path[previous.path.length - 1] + 1 === run.path[run.path.length - 1]) joined[joined.length - 1] += run.text;
+    else joined.push(run.text);
+  });
+  return joined;
+}
+function occurrences(text: string, find: string): number {
+  let count = 0;
+  for (let at = text.indexOf(find); at >= 0; at = text.indexOf(find, at + 1)) count++;
+  return count;
 }
 
 /** A text node with only `type` and `text`, split into what surrounds the still-escaped text. */

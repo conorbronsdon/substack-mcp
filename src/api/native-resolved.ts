@@ -48,7 +48,13 @@ export const mentionNode = z.object({ type: z.literal("substack_mentions"), attr
 }).strict() }).strict();
 export type PostEmbedNode = z.output<typeof postEmbedNode>;
 export type MentionNode = z.output<typeof mentionNode>;
-export const resolvedNodes = z.array(z.discriminatedUnion("type", [postEmbedNode, mentionNode])).min(1).max(MAX_MENTIONS);
+/** Validates strictly but publishes a one-line schema, so tool definitions stay small for clients. */
+function compact<T>(schema: z.ZodType<T>): z.ZodType<T> {
+  return z.record(z.string(), z.unknown()).refine(value => schema.safeParse(value).success, "Not a node this release creates") as unknown as z.ZodType<T>;
+}
+export const compactPostEmbed = compact<PostEmbedNode>(postEmbedNode);
+export const compactMention = compact<MentionNode>(mentionNode);
+export const resolvedNodes = z.array(compact<PostEmbedNode | MentionNode>(z.discriminatedUnion("type", [postEmbedNode, mentionNode]))).min(1).max(MAX_MENTIONS);
 
 /** Public lookups a plan may need. No publication or reader session is involved. */
 export interface NativeResolver {
@@ -59,28 +65,33 @@ export interface NativeResolver {
 const publicPost = z.object({
   id, title: name, type: z.enum(["newsletter", "podcast"]), canonical_url: postUrlInput, publication_id: id,
   post_date: z.string(), cover_image: z.string().nullish(), section_name: name.nullish(), video_upload_id: z.string().nullish(),
-  truncated_body_text: z.string().nullish(), description: z.string().nullish(), reaction_count: count.nullish(), comment_count: count.nullish(),
+  truncated_body_text: z.string().nullish(), description: z.string().nullish(), reaction_count: count, comment_count: count,
   publishedBylines: z.array(z.object({
-    id, name, bio: z.string().nullish(), photo_url: z.string().nullish(), is_guest: z.boolean().nullish(), bestseller_tier: count.nullish(),
-    publicationUsers: z.array(z.object({ publication_id: id.nullish(), publication: z.object({ id: id.nullish(), name: z.string().nullish(), logo_url: z.string().nullish() }).nullish() })).max(200).nullish(),
+    id, name, bio: z.string().nullish(), photo_url: z.string().nullish(), is_guest: z.boolean(), bestseller_tier: count.nullish(),
+    publicationUsers: z.array(z.object({ publication_id: id.nullish(), publication: z.object({ id: id.nullish(), name: z.string().nullish(), logo_url: z.string().nullish(),
+      subdomain: z.string().nullish(), custom_domain: z.string().nullish() }).nullish() })).max(200).nullish(),
   })).max(20),
 });
 function shorten(value: string): string { return Array.from(value).slice(0, 1_000).join(""); }
 
-/** Build the embed from a post's public JSON. Throws when a field the card needs is missing or unfamiliar. */
+/** Build the embed from a post's public JSON. Optional images, bios and labels may be null; any other missing or unfamiliar field throws. */
 export function postEmbedFrom(raw: unknown, requested: string, nodeId = randomUUID()): PostEmbedNode {
   const post = publicPost.parse(raw);
-  if (postSlug(post.canonical_url) !== postSlug(requested)) throw new Error("A different post was returned");
   const publication = post.publishedBylines.flatMap(author => author.publicationUsers ?? [])
     .find(link => link.publication?.id === post.publication_id)?.publication;
+  // A slug alone is not unique: the post must be on the requested host, or on another address of the same publication.
+  const requestedHost = new URL(requested).hostname, canonicalHost = new URL(post.canonical_url).hostname;
+  const hosts = [publication?.subdomain && `${publication.subdomain}.substack.com`.toLowerCase(), publication?.custom_domain?.toLowerCase()];
+  if (postSlug(post.canonical_url) !== postSlug(requested) ||
+      (requestedHost !== canonicalHost && !(hosts.includes(requestedHost) && hosts.includes(canonicalHost)))) throw new Error("A different post was returned");
   return postEmbedNode.parse({ type: "digestPostEmbed", attrs: {
     nodeId, caption: shorten(post.truncated_body_text || post.description || ""), cta: null, showBylines: true, showDescription: true,
     showImage: true, size: "sm", isEditorNode: true, title: post.title,
     publishedBylines: post.publishedBylines.map(author => ({ id: author.id, name: author.name, bio: author.bio == null ? null : shorten(author.bio),
-      photo_url: author.photo_url ?? null, is_guest: author.is_guest ?? false, bestseller_tier: author.bestseller_tier ?? null })),
+      photo_url: author.photo_url ?? null, is_guest: author.is_guest, bestseller_tier: author.bestseller_tier ?? null })),
     post_date: post.post_date, cover_image: post.cover_image ?? null, cover_image_alt: null, canonical_url: post.canonical_url,
     section_name: post.section_name ?? null, video_upload_id: post.video_upload_id ?? null, id: post.id, type: post.type,
-    reaction_count: post.reaction_count ?? 0, comment_count: post.comment_count ?? 0, publication_id: post.publication_id,
+    reaction_count: post.reaction_count, comment_count: post.comment_count, publication_id: post.publication_id,
     publication_name: publication?.name, publication_logo_url: publication?.logo_url ?? null,
     belowTheFold: false, youtube_url: null, show_links: null, feed_url: null,
   } });

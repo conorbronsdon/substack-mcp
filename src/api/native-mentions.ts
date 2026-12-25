@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { handleInput, MAX_MENTIONS, mentionNode, type MentionNode } from "./native-resolved.js";
+import { rootContentSpans } from "./native-blocks.js";
+import { compactMention, handleInput, MAX_MENTIONS, type MentionNode } from "./native-resolved.js";
 import { literal, nativeTextRuns, previewContext, type TextRun } from "./native-text.js";
 
 export const mentionInserts = z.array(z.object({
@@ -10,7 +11,7 @@ export const mentionInserts = z.array(z.object({
 export type MentionInserts = z.output<typeof mentionInserts>;
 export const mentionPreviews = z.array(z.object({
   path: z.array(z.number().int().nonnegative()).max(100),
-  left_context: z.string().max(48), find: literal, handle: handleInput, node: mentionNode, right_context: z.string().max(48),
+  left_context: z.string().max(48), find: literal, handle: handleInput, node: compactMention, right_context: z.string().max(48),
 })).max(MAX_MENTIONS);
 
 /**
@@ -38,34 +39,44 @@ export function insertNativeMentions(body: string | null, inserts: MentionInsert
   }
   if (parsed.nodes + inserts.length * 2 > 10_000) return;
   let updated = body;
-  // Later siblings first, so earlier child indexes stay valid while the expected document is built.
+  // Later nodes first: earlier spans and child indexes stay valid while both documents change.
   for (const run of parsed.runs.filter(candidate => matches.has(candidate)).reverse()) {
-    const pieces: Record<string, unknown>[] = [];
+    const [from, to] = nodeSpan(body, run.path);
+    const raw = body.slice(from, to).match(plainText);
+    if (!raw) return;
+    const [, before, escaped, after] = raw;
+    const fragment = (start: number, end: number) => before + escaped.slice(rawOffset(escaped, start), rawOffset(escaped, end)) + after;
+    const pieces: string[] = [];
     let position = 0;
     for (const { start, end, node } of matches.get(run)!.sort((a, b) => a.start - b.start)) {
-      if (start > position) pieces.push({ type: "text", text: run.text.slice(position, start) });
-      pieces.push(node);
+      if (start > position) pieces.push(fragment(position, start));
+      pieces.push(JSON.stringify(node));
       position = end;
     }
-    if (position < run.text.length) pieces.push({ type: "text", text: run.text.slice(position) });
-    const span = plainTextSpan(updated, run.text);
-    if (!span) return;
-    updated = updated.slice(0, span[0]) + pieces.map(piece => JSON.stringify(piece)).join(",") + updated.slice(span[1]);
-    run.siblings.splice(run.path[run.path.length - 1], 1, ...pieces);
+    if (position < run.text.length) pieces.push(fragment(position, run.text.length));
+    updated = updated.slice(0, from) + pieces.join(",") + updated.slice(to);
+    run.siblings.splice(run.path[run.path.length - 1], 1, ...pieces.map(piece => JSON.parse(piece)));
   }
   if (updated.length > limit || JSON.stringify(JSON.parse(updated)) !== JSON.stringify(parsed.doc)) return;
   return { updated, previews };
 }
 
-/** Span of the one `{"type":"text","text":...}` object holding `text`; undefined if the string appears elsewhere. */
-function plainTextSpan(body: string, text: string): [number, number] | undefined {
-  let token: [number, number] | undefined;
-  for (const match of body.matchAll(/"(?:[^"\\]|\\.)*"/g)) {
-    if (JSON.parse(match[0]) !== text) continue;
-    if (token) return;
-    token = [match.index, match.index + match[0].length];
+/** A text node with only `type` and `text`, split into what surrounds the still-escaped text. */
+const plainText = /^(\{\s*(?:"type"\s*:\s*"text"\s*,\s*)?"text"\s*:\s*")((?:[^"\\]|\\.)*)("\s*(?:,\s*"type"\s*:\s*"text"\s*)?\})$/;
+
+/** Position of the node at a content path in the original JSON. */
+function nodeSpan(body: string, path: number[]): [number, number] {
+  let from = 0, to = body.length;
+  for (const index of path) {
+    const [start, end] = rootContentSpans(body.slice(from, to)).elements[index];
+    [from, to] = [from + start, from + end];
   }
-  if (!token) return;
-  const open = body.lastIndexOf("{", token[0]), close = body.indexOf("}", token[1]);
-  return open < 0 || close < 0 ? undefined : [open, close + 1];
+  return [from, to];
+}
+
+/** Offset in escaped JSON string text of a UTF-16 index in the decoded text. */
+function rawOffset(escaped: string, index: number): number {
+  let offset = 0;
+  for (let unit = 0; unit < index; unit++) offset += escaped[offset] !== "\\" ? 1 : escaped[offset + 1] === "u" ? 6 : 2;
+  return offset;
 }

@@ -14,7 +14,7 @@ const post = {
   cover_image: "https://substack-post-media.s3.amazonaws.com/public/images/example.png", section_name: "Guides", video_upload_id: null,
   truncated_body_text: "Opening words", description: "A description", reaction_count: 3, comment_count: 2, audience: "everyone", body_html: "<p>private-body</p>",
   publishedBylines: [{ id: 9, name: "Example Author", handle: "example", bio: "Writes examples", photo_url: null, is_guest: false, bestseller_tier: null,
-    publicationUsers: [{ publication_id: 6, publication: { id: 6, name: "Other", logo_url: null } }, { publication_id: 7, publication: { id: 7, name: "Example Letter", logo_url: "https://substackcdn.com/logo.png" } }] }],
+    publicationUsers: [{ publication_id: 6, publication: { id: 6, name: "Other", logo_url: null } }, { publication_id: 7, publication: { id: 7, name: "Example Letter", subdomain: "example", custom_domain: "letter.example.org", logo_url: "https://substackcdn.com/logo.png" } }] }],
 };
 const embedAttrs = {
   nodeId, caption: "Opening words", cta: null, showBylines: true, showDescription: true, showImage: true, size: "sm", isEditorNode: true, title: "Example post",
@@ -68,8 +68,15 @@ describe("post embeds", () => {
   it.each([
     { canonical_url: "https://example.substack.com/p/another" }, { type: "thread" }, { type: "restack" }, { title: null }, { id: "501" }, { publication_id: 8 },
     { publishedBylines: [] }, { cover_image: "javascript:alert(1)" }, { cover_image: "http://example.com/a.png" }, { post_date: "yesterday" }, { video_upload_id: "not-a-uuid" },
+    { reaction_count: undefined }, { comment_count: null }, { publishedBylines: [{ ...post.publishedBylines[0], is_guest: undefined }] },
+    { canonical_url: "https://other.substack.com/p/example-post" }, { canonical_url: "https://other.example.org/p/example-post" },
   ])("refuses missing or unfamiliar data %j", changes => {
     expect(() => postEmbedFrom({ ...post, ...changes }, url)).toThrow();
+  });
+  it("accepts another address of the same publication only", () => {
+    const custom = { ...post, canonical_url: "https://letter.example.org/p/example-post" };
+    expect(postEmbedFrom(custom, url).attrs.canonical_url).toBe("https://letter.example.org/p/example-post");
+    expect(() => postEmbedFrom(custom, "https://other.substack.com/p/example-post")).toThrow();
   });
   it("plans, applies the reviewed snapshot without a second lookup, and sends no credentials", async () => {
     const fetcher = publicServer(), client = draft();
@@ -132,7 +139,7 @@ describe("mentions", () => {
     expect(fetcher).toHaveBeenCalledTimes(2);
     const [joe, jane] = plan.receipt.resolved_nodes!.map(value => JSON.stringify(value));
     expect(client.writeDraft).toHaveBeenCalledExactlyOnceWith(42, { draft_body: body.replace(text,
-      `{"type":"text","text":"Thanks to "},${jane},{"type":"text","text":" and "},${joe},{"type":"text","text":" \u{1f44b}"}`) });
+      `{"type":"text","text":"Thanks to "},${jane},{"type":"text","text":" and "},${joe},{"type":"text","text":" \\ud83d\\udc4b"}`) });
   });
   it("replaces a whole text node and several runs in one paragraph", async () => {
     publicServer();
@@ -149,12 +156,29 @@ describe("mentions", () => {
     await expect(planDraftUpdate(client, { draft_id: 42, insert_mentions: [{ find, handle: "janeexample" }] }, "example", resolver())).rejects.toMatchObject({ code: "unsafe_mention" });
     expect(client.writeDraft).not.toHaveBeenCalled();
   });
-  it("refuses overlap and text repeated in an attribute", async () => {
+  it("keeps escapes, spacing and key order when it splits a text node", async () => {
+    publicServer();
+    const escaped = String.raw`\u0041\"\\\/\n `;
+    const source = `{"type":"doc","content":[{"type":"paragraph","content":[{ "text" : "${escaped}@jane${escaped}", "type":"text" }]}]}`;
+    const client = draft(source), { receipt } = await planDraftUpdate(client, mentionChange, "example", resolver());
+    await applyDraftUpdate(client, { ...mentionChange, receipt } as never, "example");
+    const part = `{ "text" : "${escaped}", "type":"text" }`;
+    expect(client.writeDraft).toHaveBeenCalledExactlyOnceWith(42, { draft_body: `{"type":"doc","content":[{"type":"paragraph","content":[${part},${JSON.stringify(receipt.resolved_nodes![0])},${part}]}]}` });
+  });
+  it("is not confused by the same string in keys, attributes or inserted nodes", async () => {
+    publicServer();
+    const paragraph = (value: string) => `{"type":"paragraph","content":[{"type":"text","text":"${value}"}]}`;
+    const source = `{"type":"doc","content":[{"type":"opaque","attrs":{"label":"Jane Example"}},${paragraph("Jane Example")},${paragraph("content")}]}`;
+    const change = { draft_id: 42, insert_mentions: [{ find: "Jane Example", handle: "janeexample" }, { find: "content", handle: "janeexample" }] };
+    const client = draft(source), { receipt } = await planDraftUpdate(client, change, "example", resolver());
+    await applyDraftUpdate(client, { ...change, receipt }, "example");
+    const [a, b] = receipt.resolved_nodes!.map(value => JSON.stringify(value));
+    expect(client.writeDraft).toHaveBeenCalledExactlyOnceWith(42, { draft_body: `{"type":"doc","content":[{"type":"opaque","attrs":{"label":"Jane Example"}},{"type":"paragraph","content":[${a}]},{"type":"paragraph","content":[${b}]}]}` });
+  });
+  it("refuses overlap", async () => {
     publicServer();
     const overlap = [{ find: "@jane", handle: "janeexample" }, { find: "jane and", handle: "janeexample" }];
     await expect(planDraftUpdate(draft(), { draft_id: 42, insert_mentions: overlap }, "example", resolver())).rejects.toMatchObject({ code: "unsafe_mention" });
-    const repeated = '{"type":"doc","content":[{"type":"opaque","attrs":{"label":"@jane"}},{"type":"paragraph","content":[{"type":"text","text":"@jane"}]}]}';
-    await expect(planDraftUpdate(draft(repeated), mentionChange, "example", resolver())).rejects.toMatchObject({ code: "unsafe_mention" });
   });
   it.each(['"extra":1', '"marks":[{"type":"strong"}]', '"marks":[]'])("refuses a text node that carries more than text: %s", async extra => {
     publicServer();

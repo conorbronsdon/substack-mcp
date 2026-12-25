@@ -244,7 +244,10 @@ they do not update later.
   and `showImage` true, `belowTheFold` false, and `cta`, `cover_image_alt`,
   `youtube_url`, `show_links` and `feed_url` null. `nodeId` is a new UUID.
 - Only public posts of type `newsletter` or `podcast` whose data names the
-  publication are accepted. Anything else fails with `lookup_failed`.
+  publication are accepted, and the post must be on the requested address or
+  another address of the same publication. Images, bios, `section_name`,
+  `video_upload_id` and `bestseller_tier` may be null. Anything else missing or
+  unfamiliar fails with `lookup_failed`; counts are never assumed.
 - At most 4 post blocks per change.
 
 ## Mention a person
@@ -268,7 +271,7 @@ they do not update later.
   post may notify that person.
 - The node written is
   `{"type":"substack_mentions","attrs":{"name","id","type":"user","url":null,"photo_url","uuid"}}`.
-  Every other byte of the body is kept.
+  Every other byte of the body is kept, including escapes in the text around it.
 - Use 1–8 mentions. Omit `body`, `text_edits` and `insert_blocks`.
 
 For both features the plan receipt carries the looked-up nodes in

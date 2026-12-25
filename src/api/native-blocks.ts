@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MAX_POST_EMBEDS, postEmbedNode, postUrlInput, type PostEmbedNode } from "./native-resolved.js";
+import { compactPostEmbed, MAX_POST_EMBEDS, postUrlInput, type PostEmbedNode } from "./native-resolved.js";
 
 /**
  * Typed native blocks that can be inserted into an existing draft. Only shapes
@@ -52,10 +52,10 @@ export type BlockInserts = z.output<typeof blockInserts>;
 const neighbor = z.object({ type: z.string().max(128).nullable(), text: z.string().max(CONTEXT_CHARS) });
 export const blockInsertPreviews = z.array(z.object({
   index: z.number().int().nonnegative().max(MAX_INDEX),
-  node: z.discriminatedUnion("type", [
+  node: z.union([
     z.object({ type: z.literal("youtube2"), attrs: z.object({ videoId: z.string().regex(/^[A-Za-z0-9_-]{11}$/) }).strict() }).strict(),
     z.object({ type: z.literal("button"), attrs: z.object({ url: z.string().max(2048).refine(safeHttpsUrl), text: label }).strict() }).strict(),
-    postEmbedNode,
+    compactPostEmbed,
   ]),
   paywall: z.enum(["no_paywall", "before_paywall", "after_paywall", "multiple_paywalls"]),
   previous: neighbor, next: neighbor,

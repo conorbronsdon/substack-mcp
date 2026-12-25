@@ -1,9 +1,11 @@
 import { resolvePublications, resolveSelectedPublications } from "./auth/resolve-publications.js";
 import { SubstackClient } from "./api/client.js";
 import { planDraftUpdate, applyDraftUpdate, draftChangesInput, draftPlanOutput, DraftChangeError } from "./api/draft-changes.js";
+import { nativeResolver } from "./api/native-resolved.js";
+import { configuredPublicReader } from "./api/public-reader-config.js";
 import { readBoundedFile } from "./utils/bounded-file.js";
 
-const usage = "Usage: substack-mcp drafts list/get/create/preflight/export (run each with --help)\n       substack-mcp drafts plan --input changes.json [--publication key]\n       substack-mcp drafts apply --input changes.json --plan plan.json [--publication key]\nplan reads only and prints a review plan as JSON. apply requires the saved plan and identical changes; it can update an unpublished draft. Inspect the plan and Substack before applying. No automatic retries. Changes JSON: draft_id plus title, subtitle, body (Markdown) or text_edits (array of unique literal find and replace pairs) or insert_blocks (array of top-level index plus youtube or button block), audience, top-level fields (slug, seo_title, seo_description, social_title, social_description, cover_image as a Substack-hosted URL, comment_permissions, comment_sort) and optional allow_unsupported. Redirect stdout to retain a plan privately.";
+const usage = "Usage: substack-mcp drafts list/get/create/preflight/export (run each with --help)\n       substack-mcp drafts plan --input changes.json [--publication key]\n       substack-mcp drafts apply --input changes.json --plan plan.json [--publication key]\nplan reads only and prints a review plan as JSON. apply requires the saved plan and identical changes; it can update an unpublished draft. Inspect the plan and Substack before applying. No automatic retries. Changes JSON: draft_id plus title, subtitle, body (Markdown) or text_edits (array of unique literal find and replace pairs) or insert_blocks (array of top-level index plus youtube, button or public post url block) or insert_mentions (array of unique find text and public handle pairs), audience, top-level fields (slug, seo_title, seo_description, social_title, social_description, cover_image as a Substack-hosted URL, comment_permissions, comment_sort) and optional allow_unsupported. Redirect stdout to retain a plan privately.";
 const MAX_INPUT_BYTES = 1024 * 1024;
 
 async function readJson(path: string): Promise<unknown> {
@@ -44,7 +46,7 @@ export async function runDrafts(args: string[], load: () => ReturnType<typeof re
     const client = new SubstackClient(selected.publicationUrl, selected.sessionToken, selected.userId, process.env.SUBSTACK_USER_AGENT,
       Number(process.env.SUBSTACK_REQUEST_TIMEOUT_MS) || undefined);
     if (action === "plan") {
-      io.out(JSON.stringify(await planDraftUpdate(client, input, selected.key), null, 2));
+      io.out(JSON.stringify(await planDraftUpdate(client, input, selected.key, nativeResolver(configuredPublicReader([client.origin]))), null, 2));
       return 0;
     }
     const result = await applyDraftUpdate(client, { ...input, receipt: receipt! }, selected.key);

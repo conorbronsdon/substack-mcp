@@ -28,10 +28,10 @@ import { publicationStatsInput, publicationStatsOutput, growthSourcesInput, grow
 import { SubstackAPIError, AuthenticationError } from "./utils/errors.js";
 import { incomingRecommendationsInput, incomingRecommendationsOutput, outgoingRecommendationsInput, outgoingRecommendationsOutput,
   outgoingStatsInput, outgoingStatsOutput, RecommendationScopeError, PublicationIdentityUnavailableError, STATS_MAX_LIMIT, OUTGOING_MAX_LIMIT } from "./api/recommendations.js";
-import { PublicReader, publicReadOrigin, profileInput, feedInput, threadInput, archiveInput, publicPostInput,
+import { profileInput, feedInput, threadInput, archiveInput, publicPostInput,
   profileOutput, feedOutput, threadOutput, archiveOutput, publicPostOutput } from "./api/public-reader.js";
-import { DEFAULT_BROWSER_USER_AGENT } from "./api/browser-user-agent.js";
-import { DEFAULT_REQUEST_TIMEOUT_MS } from "./api/client.js";
+import { configuredPublicReader } from "./api/public-reader-config.js";
+import { nativeResolver } from "./api/native-resolved.js";
 import { planDraftUpdate, applyDraftUpdate, draftChangesInput, draftApplyInput, draftPlanOutput, draftApplyOutput, DraftChangeError } from "./api/draft-changes.js";
 
 async function draftChangeResponse(run: () => Promise<Record<string, unknown>>) {
@@ -75,17 +75,6 @@ export interface ServerOptions {
   beforeRegistration?: (server: McpServer) => void;
 }
 
-export function extraPublicReadOrigins(): string[] {
-  return (process.env.SUBSTACK_PUBLIC_READ_ORIGINS ?? "").split(",").map(value => value.trim()).filter(Boolean).map(value => {
-    const origin = publicReadOrigin(value);
-    if (origin) return origin;
-    const match = value.match(/^([A-Za-z][A-Za-z0-9+.-]*:\/\/)?([^/?#]*)/);
-    const entry = `${match?.[1] ?? ""}${(match?.[2] ?? value).split("@").at(-1) ?? ""}`
-      .replace(/[\x00-\x1f\x7f-\x9f"\\]/g, "?").slice(0, 200);
-    throw new Error(`Invalid SUBSTACK_PUBLIC_READ_ORIGINS entry "${entry}": use an HTTPS origin without a path, query, credentials or custom port.`);
-  });
-}
-
 export function createServer(publications: PublicationConfig[], options: ServerOptions = {}): McpServer {
   if (publications.length === 0) {
     throw new Error("createServer requires at least one publication configuration.");
@@ -102,11 +91,7 @@ export function createServer(publications: PublicationConfig[], options: ServerO
   const community = new CommunityWrites(options.community);
   const multi = publications.length > 1;
   const pubKeys = publications.map((p) => p.key) as [string, ...string[]];
-  const extraPublicOrigins = extraPublicReadOrigins();
-  const timeout = Number(process.env.SUBSTACK_REQUEST_TIMEOUT_MS);
-  const publicReader = new PublicReader({ allowedOrigins: [...publications.map(p => p.client.origin), ...extraPublicOrigins],
-    userAgent: process.env.SUBSTACK_USER_AGENT || DEFAULT_BROWSER_USER_AGENT,
-    timeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : DEFAULT_REQUEST_TIMEOUT_MS });
+  const publicReader = configuredPublicReader(publications.map(p => p.client.origin));
 
   // With exactly one publication configured, every publication tool's schema is left
   // untouched — no `publication` field at all — so single-publication
@@ -819,15 +804,15 @@ export function createServer(publications: PublicationConfig[], options: ServerO
   );
 
   registerTool("plan_draft_update", {
-    description: "Read an unpublished draft and review proposed Markdown, native text_edits, insert_blocks (YouTube or button at a top-level position), metadata or settings changes (slug, SEO and social title/description, Substack-hosted cover_image, comment permissions and default sort), bounded previews, conversion losses and preflight. Only requested fields are sent; cover images must already be uploaded with upload_image. Returns a receipt binding the observed state and exact payload for update_draft. No writes. Hashes check consistency, not human approval; stale detection is best-effort, not atomic.",
+    description: "Read an unpublished draft and review proposed Markdown, native text_edits, insert_blocks (YouTube, button or public Substack post card at a top-level position), insert_mentions (a person by public handle), metadata or settings changes (slug, SEO and social title/description, Substack-hosted cover_image, comment permissions and default sort), bounded previews, conversion losses and preflight. Only requested fields are sent; cover images must already be uploaded with upload_image. Post cards and mentions are looked up from public data without credentials. Returns a receipt binding the observed state and exact payload for update_draft. No writes. Hashes check consistency, not human approval; stale detection is best-effort, not atomic.",
     inputSchema: draftChangesInput.extend(publicationField()).strict(),
     outputSchema: draftPlanOutput,
     annotations: buildAnnotations("plan_draft_update"),
   }, async ({ publication, ...input }) =>
-    draftChangeResponse(() => planDraftUpdate(clientFor(publication), draftChangesInput.parse(input), publication ?? pubKeys[0])));
+    draftChangeResponse(() => planDraftUpdate(clientFor(publication), draftChangesInput.parse(input), publication ?? pubKeys[0], nativeResolver(publicReader))));
 
   registerTool("update_draft", {
-    description: "Apply the exact changes reviewed with plan_draft_update; requires its unsigned consistency receipt, not proof of human approval. Rechecks publication, unpublished state and fingerprint before one PUT, then reads back. Rejects known stale or changed payloads. A read/write race remains. Inspect unverified/conflict outcomes in Substack; never automatically retry. Accepts Markdown, literal text_edits or insert_blocks plus reviewed metadata and settings; sends only the requested fields, never uploads images, and does not publish or schedule.",
+    description: "Apply the exact changes reviewed with plan_draft_update; requires its unsigned consistency receipt, not proof of human approval. Rechecks publication, unpublished state and fingerprint before one PUT, then reads back. Rejects known stale or changed payloads. A read/write race remains. Inspect unverified/conflict outcomes in Substack; never automatically retry. Accepts Markdown, literal text_edits, insert_blocks or insert_mentions plus reviewed metadata and settings; sends only the requested fields, never uploads images, and does not publish or schedule.",
     inputSchema: draftApplyInput.extend(publicationField()).strict(),
     outputSchema: draftApplyOutput,
     annotations: buildAnnotations("update_draft"),

@@ -227,12 +227,16 @@ export class PublicReader {
       next_offset: posts.length === input.limit ? input.offset + posts.length : null,
       has_more: posts.length === input.limit ? null : false });
   }
-  async getPost(value: z.input<typeof publicPostInput>) {
+  /** Public post JSON, unprojected. Callers must validate it before use. */
+  async getPostJson(value: z.input<typeof publicPostInput>): Promise<unknown> {
     const input = publicPostInput.parse(value);
     const url = this.checkUrl(input.url);
     if (url.search || url.hash || !/^\/p\/[A-Za-z0-9_-]{1,200}\/?$/.test(url.pathname)) throw new PublicReadError("invalid_url", 400);
     const slug = url.pathname.split("/")[2];
-    const data = parse(fullPost, await this.read(`${url.origin}/api/v1/posts/${slug}`, 3_000_000));
+    return this.read(`${url.origin}/api/v1/posts/${slug}`, 3_000_000);
+  }
+  async getPost(value: z.input<typeof publicPostInput>) {
+    const data = parse(fullPost, await this.getPostJson(value));
     const body = data.body_html ?? null;
     return publicPostOutput.parse({ ...data, ...htmlBody(body),
       body_status: body === null || body === "" ? "absent" : data.audience === "everyone" ? "full_public" : "paywalled_or_truncated" });

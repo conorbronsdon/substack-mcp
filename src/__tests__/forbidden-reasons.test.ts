@@ -10,7 +10,7 @@ import { AuthenticationError, mapHttpStatusToError } from "../utils/errors.js";
 
 /** A loopback server that accepts drafts and answers the Notes endpoint as each test sets it (#221). */
 type Reply = { status: number; type?: string; body: string };
-type Seen = { method?: string; path?: string; host: string; headers: IncomingHttpHeaders };
+type Seen = { method?: string; path?: string; headers: IncomingHttpHeaders };
 const origin = "https://example.substack.com";
 let server: Server, seen: Seen[], note: Reply;
 
@@ -18,7 +18,7 @@ beforeEach(async () => {
   seen = [];
   note = { status: 200, type: "application/json", body: JSON.stringify({ id: 9 }) };
   server = createServer((request, response) => {
-    seen.push({ method: request.method, path: request.url, host: String(request.headers["x-test-origin"]), headers: request.headers });
+    seen.push({ method: request.method, path: request.url, headers: request.headers });
     request.resume().on("end", () => {
       const reply: Reply = request.url === "/api/v1/comment/feed" ? note : { status: 200, type: "application/json", body: JSON.stringify({ id: 5 }) };
       response.writeHead(reply.status, reply.type ? { "content-type": reply.type } : {});
@@ -52,10 +52,10 @@ describe("refused Notes while drafts work (#221)", () => {
     await client().createNote(body);
     const posts = seen.filter(request => request.method === "POST");
     expect(posts.map(request => request.path)).toEqual(["/api/v1/drafts", "/api/v1/comment/feed"]);
-    const pick = ({ host, headers }: Seen) => ({ host, cookie: headers.cookie, agent: headers["user-agent"], accept: headers.accept,
-      referer: headers.referer, type: headers["content-type"], origin: headers.origin, requestedWith: headers["x-requested-with"] });
-    expect(pick(posts[1])).toEqual(pick(posts[0]));
-    expect(pick(posts[1])).toMatchObject({ host: origin, cookie: "connect.sid=example-token; substack.sid=example-token;", referer: `${origin}/publish/home` });
+    // Every received header, except the one that depends on body size.
+    const all = ({ headers }: Seen) => ({ ...headers, "content-length": undefined });
+    expect(all(posts[1])).toEqual(all(posts[0]));
+    expect(posts[1].headers).toMatchObject({ "x-test-origin": origin, cookie: "connect.sid=example-token; substack.sid=example-token;", referer: `${origin}/publish/home` });
   });
 
   it.each([
@@ -63,6 +63,8 @@ describe("refused Notes while drafts work (#221)", () => {
     { name: "an HTML 403", reply: { status: 403, type: "text/html; charset=UTF-8", body: "<html>private-detail</html>" }, reason: "forbidden_non_json" },
     { name: "a plain-text 403", reply: { status: 403, type: "text/plain", body: "error code: 1010 private-detail" }, reason: "forbidden_non_json" },
     { name: "a 403 without a content type", reply: { status: 403, body: "private-detail" }, reason: "forbidden_non_json" },
+    { name: "HTML labelled as JSON", reply: { status: 403, type: "application/json", body: "<html>private-detail</html>" }, reason: "forbidden" },
+    { name: "JSON labelled as text", reply: { status: 403, type: "text/plain", body: '{"error":"private-detail"}' }, reason: "forbidden_non_json" },
     { name: "a JSON 401", reply: { status: 401, type: "application/json", body: '{"error":"private-detail"}' }, reason: "invalid_or_expired" },
     { name: "an HTML 401", reply: { status: 401, type: "text/html", body: "<html>private-detail</html>" }, reason: "invalid_or_expired" },
   ])("labels $name as $reason without repeating the body", async ({ reply, reason }) => {

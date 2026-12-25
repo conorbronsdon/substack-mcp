@@ -14,7 +14,7 @@ API failures are mapped to a typed error hierarchy (`SubstackAPIError` base, wit
 
 ## Authentication reasons
 
-Tool errors for a 401 or 403 carry an `auth_reason`. These labels are this server's own, not Substack's wording. The response body is never repeated.
+Tool errors for a 401 or 403 carry an `auth_reason`. These labels are this server's own, not Substack's wording. The two `forbidden` labels go by the declared `Content-Type`, not by checking the body. The response body is never repeated.
 
 | `auth_reason` | Response | What to do |
 |---|---|---|

@@ -16,7 +16,8 @@ export class SubstackAPIError extends Error {
 /**
  * These are this server's labels, not Substack's wording. Only a 401 says the session itself was rejected.
  * A 403 is a refusal whose cause Substack does not state in a form we rely on, so it is split only by what
- * the response shows: `forbidden` (JSON body) or `forbidden_non_json` (anything else, often an edge block).
+ * the declared content type: `forbidden` (JSON) or `forbidden_non_json` (any other or none, often an edge block).
+ * The body itself is not checked, so a mislabelled response gets the label of its header.
  */
 export type AuthenticationReason = "invalid_or_expired" | "reauthentication_required" | "forbidden" | "forbidden_non_json";
 const SESSION_CHECK = "If other signed-in calls also fail, the session may be expired or belong to a different host: get a fresh connect.sid from the publication's own domain (or substack.sid for *.substack.com). If they work, the session is probably fine and this action was refused.";
@@ -24,7 +25,7 @@ const AUTHENTICATION_MESSAGES: Record<AuthenticationReason, string> = {
   invalid_or_expired: "Session token is invalid or expired. Get a fresh token from browser DevTools > Application > Cookies > connect.sid (or substack.sid on substack.com)",
   reauthentication_required: "Substack requires a recent sign-in for this action (reauthentication_required). The session still works for other reads; run substack-mcp login --subscriber-access and enter the code Substack sends.",
   forbidden: `Substack refused this request (forbidden). ${SESSION_CHECK}`,
-  forbidden_non_json: `This request was refused with a response that is not JSON (forbidden_non_json), which often means a proxy such as Cloudflare blocked it before Substack handled it. ${SESSION_CHECK}`,
+  forbidden_non_json: `This request was refused with a response not labelled as JSON (forbidden_non_json), which often means a proxy such as Cloudflare blocked it before Substack handled it. ${SESSION_CHECK}`,
 };
 export class AuthenticationError extends SubstackAPIError {
   constructor(endpoint: string, status = 401, public reason: AuthenticationReason = status === 403 ? "forbidden" : "invalid_or_expired") {

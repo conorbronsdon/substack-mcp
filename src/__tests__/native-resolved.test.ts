@@ -156,6 +156,11 @@ describe("mentions", () => {
     const repeated = '{"type":"doc","content":[{"type":"opaque","attrs":{"label":"@jane"}},{"type":"paragraph","content":[{"type":"text","text":"@jane"}]}]}';
     await expect(planDraftUpdate(draft(repeated), mentionChange, "example", resolver())).rejects.toMatchObject({ code: "unsafe_mention" });
   });
+  it.each(['"extra":1', '"marks":[{"type":"strong"}]', '"marks":[]'])("refuses a text node that carries more than text: %s", async extra => {
+    publicServer();
+    const source = `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"@jane",${extra}}]}]}`;
+    await expect(planDraftUpdate(draft(source), mentionChange, "example", resolver())).rejects.toMatchObject({ code: "unsafe_mention" });
+  });
   it.each([{ handle: "someoneelse" }, { name: null }, { name: "Two\nlines" }, { photo_url: "http://example.com/a.png" }])("refuses a profile that does not match or lacks data %j", async changes => {
     publicServer({ profile: { ...profile, ...changes } });
     await expect(planDraftUpdate(draft(), mentionChange, "example", resolver())).rejects.toMatchObject({ code: "lookup_failed", invalid_fields: ["/insert_mentions/0/handle"] });

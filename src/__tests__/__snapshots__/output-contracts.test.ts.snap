@@ -5246,7 +5246,7 @@ exports[`stable output contracts > classifies any public schema drift as potenti
           "type": "integer",
         },
         "insert_blocks": {
-          "description": "Insert native youtube (youtube2.attrs.videoId) or button (button.attrs.text/url) blocks at top-level positions without reserializing other content. Embedded posts and mentions are not supported. No body, text_edits or allow_unsupported=true.",
+          "description": "Insert native youtube (youtube2.attrs.videoId), button (button.attrs.text/url) or post (digestPostEmbed card for a public post URL, at most 4) blocks at top-level positions without reserializing other content. For people, use insert_mentions. No body, text_edits or allow_unsupported=true.",
           "items": {
             "additionalProperties": false,
             "properties": {
@@ -5297,6 +5297,25 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                     ],
                     "type": "object",
                   },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "type": {
+                        "const": "post",
+                        "type": "string",
+                      },
+                      "url": {
+                        "description": "Public Substack post URL ending in /p/slug. The plan reads its public card data without credentials.",
+                        "maxLength": 2048,
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "type",
+                      "url",
+                    ],
+                    "type": "object",
+                  },
                 ],
               },
               "index": {
@@ -5313,6 +5332,33 @@ exports[`stable output contracts > classifies any public schema drift as potenti
             "type": "object",
           },
           "maxItems": 16,
+          "minItems": 1,
+          "type": "array",
+        },
+        "insert_mentions": {
+          "description": "Replace unique, unformatted paragraph or heading text with a native mention of a person. The plan looks up each public profile and previews the name and ID; publishing the post may notify that person. No body, text_edits, insert_blocks or allow_unsupported=true.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "find": {
+                "description": "Text to replace with the mention, such as @example. Must occur exactly once in the draft.",
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string",
+              },
+              "handle": {
+                "description": "Public Substack handle of the person, without @.",
+                "pattern": "^[A-Za-z0-9_]{1,64}$",
+                "type": "string",
+              },
+            },
+            "required": [
+              "find",
+              "handle",
+            ],
+            "type": "object",
+          },
+          "maxItems": 8,
           "minItems": 1,
           "type": "array",
         },
@@ -5512,6 +5558,260 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                       },
                       "type": {
                         "const": "button",
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "type",
+                      "attrs",
+                    ],
+                    "type": "object",
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "attrs": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "belowTheFold": {
+                            "const": false,
+                            "type": "boolean",
+                          },
+                          "canonical_url": {
+                            "maxLength": 2048,
+                            "type": "string",
+                          },
+                          "caption": {
+                            "maxLength": 2000,
+                            "type": "string",
+                          },
+                          "comment_count": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer",
+                          },
+                          "cover_image": {
+                            "anyOf": [
+                              {
+                                "maxLength": 2048,
+                                "type": "string",
+                              },
+                              {
+                                "type": "null",
+                              },
+                            ],
+                          },
+                          "cover_image_alt": {
+                            "type": "null",
+                          },
+                          "cta": {
+                            "type": "null",
+                          },
+                          "feed_url": {
+                            "type": "null",
+                          },
+                          "id": {
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991,
+                            "type": "integer",
+                          },
+                          "isEditorNode": {
+                            "const": true,
+                            "type": "boolean",
+                          },
+                          "nodeId": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string",
+                          },
+                          "post_date": {
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                            "type": "string",
+                          },
+                          "publication_id": {
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991,
+                            "type": "integer",
+                          },
+                          "publication_logo_url": {
+                            "anyOf": [
+                              {
+                                "maxLength": 2048,
+                                "type": "string",
+                              },
+                              {
+                                "type": "null",
+                              },
+                            ],
+                          },
+                          "publication_name": {
+                            "maxLength": 500,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "publishedBylines": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "bestseller_tier": {
+                                  "anyOf": [
+                                    {
+                                      "maximum": 9007199254740991,
+                                      "minimum": 0,
+                                      "type": "integer",
+                                    },
+                                    {
+                                      "type": "null",
+                                    },
+                                  ],
+                                },
+                                "bio": {
+                                  "anyOf": [
+                                    {
+                                      "maxLength": 2000,
+                                      "type": "string",
+                                    },
+                                    {
+                                      "type": "null",
+                                    },
+                                  ],
+                                },
+                                "id": {
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "type": "integer",
+                                },
+                                "is_guest": {
+                                  "type": "boolean",
+                                },
+                                "name": {
+                                  "maxLength": 500,
+                                  "minLength": 1,
+                                  "type": "string",
+                                },
+                                "photo_url": {
+                                  "anyOf": [
+                                    {
+                                      "maxLength": 2048,
+                                      "type": "string",
+                                    },
+                                    {
+                                      "type": "null",
+                                    },
+                                  ],
+                                },
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "bio",
+                                "photo_url",
+                                "is_guest",
+                                "bestseller_tier",
+                              ],
+                              "type": "object",
+                            },
+                            "maxItems": 20,
+                            "type": "array",
+                          },
+                          "reaction_count": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer",
+                          },
+                          "section_name": {
+                            "anyOf": [
+                              {
+                                "maxLength": 500,
+                                "minLength": 1,
+                                "type": "string",
+                              },
+                              {
+                                "type": "null",
+                              },
+                            ],
+                          },
+                          "showBylines": {
+                            "const": true,
+                            "type": "boolean",
+                          },
+                          "showDescription": {
+                            "const": true,
+                            "type": "boolean",
+                          },
+                          "showImage": {
+                            "const": true,
+                            "type": "boolean",
+                          },
+                          "show_links": {
+                            "type": "null",
+                          },
+                          "size": {
+                            "const": "sm",
+                            "type": "string",
+                          },
+                          "title": {
+                            "maxLength": 500,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "type": {
+                            "enum": [
+                              "newsletter",
+                              "podcast",
+                            ],
+                            "type": "string",
+                          },
+                          "video_upload_id": {
+                            "anyOf": [
+                              {
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                "type": "string",
+                              },
+                              {
+                                "type": "null",
+                              },
+                            ],
+                          },
+                          "youtube_url": {
+                            "type": "null",
+                          },
+                        },
+                        "required": [
+                          "nodeId",
+                          "caption",
+                          "cta",
+                          "showBylines",
+                          "showDescription",
+                          "showImage",
+                          "size",
+                          "isEditorNode",
+                          "title",
+                          "publishedBylines",
+                          "post_date",
+                          "cover_image",
+                          "cover_image_alt",
+                          "canonical_url",
+                          "section_name",
+                          "video_upload_id",
+                          "id",
+                          "type",
+                          "reaction_count",
+                          "comment_count",
+                          "publication_id",
+                          "publication_name",
+                          "publication_logo_url",
+                          "belowTheFold",
+                          "youtube_url",
+                          "show_links",
+                          "feed_url",
+                        ],
+                        "type": "object",
+                      },
+                      "type": {
+                        "const": "digestPostEmbed",
                         "type": "string",
                       },
                     },
@@ -5746,6 +6046,111 @@ exports[`stable output contracts > classifies any public schema drift as potenti
         "markdown_preview_truncated": {
           "type": "boolean",
         },
+        "mention_previews": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "find": {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string",
+              },
+              "handle": {
+                "pattern": "^[A-Za-z0-9_]{1,64}$",
+                "type": "string",
+              },
+              "left_context": {
+                "maxLength": 48,
+                "type": "string",
+              },
+              "node": {
+                "additionalProperties": false,
+                "properties": {
+                  "attrs": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991,
+                        "type": "integer",
+                      },
+                      "name": {
+                        "maxLength": 500,
+                        "minLength": 1,
+                        "type": "string",
+                      },
+                      "photo_url": {
+                        "anyOf": [
+                          {
+                            "maxLength": 2048,
+                            "type": "string",
+                          },
+                          {
+                            "type": "null",
+                          },
+                        ],
+                      },
+                      "type": {
+                        "const": "user",
+                        "type": "string",
+                      },
+                      "url": {
+                        "type": "null",
+                      },
+                      "uuid": {
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "name",
+                      "id",
+                      "type",
+                      "url",
+                      "photo_url",
+                      "uuid",
+                    ],
+                    "type": "object",
+                  },
+                  "type": {
+                    "const": "substack_mentions",
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "type",
+                  "attrs",
+                ],
+                "type": "object",
+              },
+              "path": {
+                "items": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer",
+                },
+                "maxItems": 100,
+                "type": "array",
+              },
+              "right_context": {
+                "maxLength": 48,
+                "type": "string",
+              },
+            },
+            "required": [
+              "path",
+              "left_context",
+              "find",
+              "handle",
+              "node",
+              "right_context",
+            ],
+            "type": "object",
+          },
+          "maxItems": 8,
+          "type": "array",
+        },
         "preflight": {
           "additionalProperties": false,
           "properties": {
@@ -5883,6 +6288,331 @@ exports[`stable output contracts > classifies any public schema drift as potenti
               "format": "uri",
               "maxLength": 2048,
               "type": "string",
+            },
+            "resolved_nodes": {
+              "description": "Post embeds or mentions looked up while planning, in input order. Apply writes these and does not look them up again.",
+              "items": {
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "attrs": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "belowTheFold": {
+                            "const": false,
+                            "type": "boolean",
+                          },
+                          "canonical_url": {
+                            "maxLength": 2048,
+                            "type": "string",
+                          },
+                          "caption": {
+                            "maxLength": 2000,
+                            "type": "string",
+                          },
+                          "comment_count": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer",
+                          },
+                          "cover_image": {
+                            "anyOf": [
+                              {
+                                "maxLength": 2048,
+                                "type": "string",
+                              },
+                              {
+                                "type": "null",
+                              },
+                            ],
+                          },
+                          "cover_image_alt": {
+                            "type": "null",
+                          },
+                          "cta": {
+                            "type": "null",
+                          },
+                          "feed_url": {
+                            "type": "null",
+                          },
+                          "id": {
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991,
+                            "type": "integer",
+                          },
+                          "isEditorNode": {
+                            "const": true,
+                            "type": "boolean",
+                          },
+                          "nodeId": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string",
+                          },
+                          "post_date": {
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                            "type": "string",
+                          },
+                          "publication_id": {
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991,
+                            "type": "integer",
+                          },
+                          "publication_logo_url": {
+                            "anyOf": [
+                              {
+                                "maxLength": 2048,
+                                "type": "string",
+                              },
+                              {
+                                "type": "null",
+                              },
+                            ],
+                          },
+                          "publication_name": {
+                            "maxLength": 500,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "publishedBylines": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "bestseller_tier": {
+                                  "anyOf": [
+                                    {
+                                      "maximum": 9007199254740991,
+                                      "minimum": 0,
+                                      "type": "integer",
+                                    },
+                                    {
+                                      "type": "null",
+                                    },
+                                  ],
+                                },
+                                "bio": {
+                                  "anyOf": [
+                                    {
+                                      "maxLength": 2000,
+                                      "type": "string",
+                                    },
+                                    {
+                                      "type": "null",
+                                    },
+                                  ],
+                                },
+                                "id": {
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "type": "integer",
+                                },
+                                "is_guest": {
+                                  "type": "boolean",
+                                },
+                                "name": {
+                                  "maxLength": 500,
+                                  "minLength": 1,
+                                  "type": "string",
+                                },
+                                "photo_url": {
+                                  "anyOf": [
+                                    {
+                                      "maxLength": 2048,
+                                      "type": "string",
+                                    },
+                                    {
+                                      "type": "null",
+                                    },
+                                  ],
+                                },
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "bio",
+                                "photo_url",
+                                "is_guest",
+                                "bestseller_tier",
+                              ],
+                              "type": "object",
+                            },
+                            "maxItems": 20,
+                            "type": "array",
+                          },
+                          "reaction_count": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer",
+                          },
+                          "section_name": {
+                            "anyOf": [
+                              {
+                                "maxLength": 500,
+                                "minLength": 1,
+                                "type": "string",
+                              },
+                              {
+                                "type": "null",
+                              },
+                            ],
+                          },
+                          "showBylines": {
+                            "const": true,
+                            "type": "boolean",
+                          },
+                          "showDescription": {
+                            "const": true,
+                            "type": "boolean",
+                          },
+                          "showImage": {
+                            "const": true,
+                            "type": "boolean",
+                          },
+                          "show_links": {
+                            "type": "null",
+                          },
+                          "size": {
+                            "const": "sm",
+                            "type": "string",
+                          },
+                          "title": {
+                            "maxLength": 500,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "type": {
+                            "enum": [
+                              "newsletter",
+                              "podcast",
+                            ],
+                            "type": "string",
+                          },
+                          "video_upload_id": {
+                            "anyOf": [
+                              {
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                "type": "string",
+                              },
+                              {
+                                "type": "null",
+                              },
+                            ],
+                          },
+                          "youtube_url": {
+                            "type": "null",
+                          },
+                        },
+                        "required": [
+                          "nodeId",
+                          "caption",
+                          "cta",
+                          "showBylines",
+                          "showDescription",
+                          "showImage",
+                          "size",
+                          "isEditorNode",
+                          "title",
+                          "publishedBylines",
+                          "post_date",
+                          "cover_image",
+                          "cover_image_alt",
+                          "canonical_url",
+                          "section_name",
+                          "video_upload_id",
+                          "id",
+                          "type",
+                          "reaction_count",
+                          "comment_count",
+                          "publication_id",
+                          "publication_name",
+                          "publication_logo_url",
+                          "belowTheFold",
+                          "youtube_url",
+                          "show_links",
+                          "feed_url",
+                        ],
+                        "type": "object",
+                      },
+                      "type": {
+                        "const": "digestPostEmbed",
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "type",
+                      "attrs",
+                    ],
+                    "type": "object",
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "attrs": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991,
+                            "type": "integer",
+                          },
+                          "name": {
+                            "maxLength": 500,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "photo_url": {
+                            "anyOf": [
+                              {
+                                "maxLength": 2048,
+                                "type": "string",
+                              },
+                              {
+                                "type": "null",
+                              },
+                            ],
+                          },
+                          "type": {
+                            "const": "user",
+                            "type": "string",
+                          },
+                          "url": {
+                            "type": "null",
+                          },
+                          "uuid": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "name",
+                          "id",
+                          "type",
+                          "url",
+                          "photo_url",
+                          "uuid",
+                        ],
+                        "type": "object",
+                      },
+                      "type": {
+                        "const": "substack_mentions",
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "type",
+                      "attrs",
+                    ],
+                    "type": "object",
+                  },
+                ],
+              },
+              "maxItems": 8,
+              "minItems": 1,
+              "type": "array",
             },
           },
           "required": [
@@ -7492,7 +8222,7 @@ exports[`stable output contracts > classifies any public schema drift as potenti
           "type": "integer",
         },
         "insert_blocks": {
-          "description": "Insert native youtube (youtube2.attrs.videoId) or button (button.attrs.text/url) blocks at top-level positions without reserializing other content. Embedded posts and mentions are not supported. No body, text_edits or allow_unsupported=true.",
+          "description": "Insert native youtube (youtube2.attrs.videoId), button (button.attrs.text/url) or post (digestPostEmbed card for a public post URL, at most 4) blocks at top-level positions without reserializing other content. For people, use insert_mentions. No body, text_edits or allow_unsupported=true.",
           "items": {
             "additionalProperties": false,
             "properties": {
@@ -7543,6 +8273,25 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                     ],
                     "type": "object",
                   },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "type": {
+                        "const": "post",
+                        "type": "string",
+                      },
+                      "url": {
+                        "description": "Public Substack post URL ending in /p/slug. The plan reads its public card data without credentials.",
+                        "maxLength": 2048,
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "type",
+                      "url",
+                    ],
+                    "type": "object",
+                  },
                 ],
               },
               "index": {
@@ -7559,6 +8308,33 @@ exports[`stable output contracts > classifies any public schema drift as potenti
             "type": "object",
           },
           "maxItems": 16,
+          "minItems": 1,
+          "type": "array",
+        },
+        "insert_mentions": {
+          "description": "Replace unique, unformatted paragraph or heading text with a native mention of a person. The plan looks up each public profile and previews the name and ID; publishing the post may notify that person. No body, text_edits, insert_blocks or allow_unsupported=true.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "find": {
+                "description": "Text to replace with the mention, such as @example. Must occur exactly once in the draft.",
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string",
+              },
+              "handle": {
+                "description": "Public Substack handle of the person, without @.",
+                "pattern": "^[A-Za-z0-9_]{1,64}$",
+                "type": "string",
+              },
+            },
+            "required": [
+              "find",
+              "handle",
+            ],
+            "type": "object",
+          },
+          "maxItems": 8,
           "minItems": 1,
           "type": "array",
         },
@@ -7613,6 +8389,331 @@ exports[`stable output contracts > classifies any public schema drift as potenti
               "format": "uri",
               "maxLength": 2048,
               "type": "string",
+            },
+            "resolved_nodes": {
+              "description": "Post embeds or mentions looked up while planning, in input order. Apply writes these and does not look them up again.",
+              "items": {
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "attrs": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "belowTheFold": {
+                            "const": false,
+                            "type": "boolean",
+                          },
+                          "canonical_url": {
+                            "maxLength": 2048,
+                            "type": "string",
+                          },
+                          "caption": {
+                            "maxLength": 2000,
+                            "type": "string",
+                          },
+                          "comment_count": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer",
+                          },
+                          "cover_image": {
+                            "anyOf": [
+                              {
+                                "maxLength": 2048,
+                                "type": "string",
+                              },
+                              {
+                                "type": "null",
+                              },
+                            ],
+                          },
+                          "cover_image_alt": {
+                            "type": "null",
+                          },
+                          "cta": {
+                            "type": "null",
+                          },
+                          "feed_url": {
+                            "type": "null",
+                          },
+                          "id": {
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991,
+                            "type": "integer",
+                          },
+                          "isEditorNode": {
+                            "const": true,
+                            "type": "boolean",
+                          },
+                          "nodeId": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string",
+                          },
+                          "post_date": {
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                            "type": "string",
+                          },
+                          "publication_id": {
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991,
+                            "type": "integer",
+                          },
+                          "publication_logo_url": {
+                            "anyOf": [
+                              {
+                                "maxLength": 2048,
+                                "type": "string",
+                              },
+                              {
+                                "type": "null",
+                              },
+                            ],
+                          },
+                          "publication_name": {
+                            "maxLength": 500,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "publishedBylines": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "bestseller_tier": {
+                                  "anyOf": [
+                                    {
+                                      "maximum": 9007199254740991,
+                                      "minimum": 0,
+                                      "type": "integer",
+                                    },
+                                    {
+                                      "type": "null",
+                                    },
+                                  ],
+                                },
+                                "bio": {
+                                  "anyOf": [
+                                    {
+                                      "maxLength": 2000,
+                                      "type": "string",
+                                    },
+                                    {
+                                      "type": "null",
+                                    },
+                                  ],
+                                },
+                                "id": {
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "type": "integer",
+                                },
+                                "is_guest": {
+                                  "type": "boolean",
+                                },
+                                "name": {
+                                  "maxLength": 500,
+                                  "minLength": 1,
+                                  "type": "string",
+                                },
+                                "photo_url": {
+                                  "anyOf": [
+                                    {
+                                      "maxLength": 2048,
+                                      "type": "string",
+                                    },
+                                    {
+                                      "type": "null",
+                                    },
+                                  ],
+                                },
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "bio",
+                                "photo_url",
+                                "is_guest",
+                                "bestseller_tier",
+                              ],
+                              "type": "object",
+                            },
+                            "maxItems": 20,
+                            "type": "array",
+                          },
+                          "reaction_count": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer",
+                          },
+                          "section_name": {
+                            "anyOf": [
+                              {
+                                "maxLength": 500,
+                                "minLength": 1,
+                                "type": "string",
+                              },
+                              {
+                                "type": "null",
+                              },
+                            ],
+                          },
+                          "showBylines": {
+                            "const": true,
+                            "type": "boolean",
+                          },
+                          "showDescription": {
+                            "const": true,
+                            "type": "boolean",
+                          },
+                          "showImage": {
+                            "const": true,
+                            "type": "boolean",
+                          },
+                          "show_links": {
+                            "type": "null",
+                          },
+                          "size": {
+                            "const": "sm",
+                            "type": "string",
+                          },
+                          "title": {
+                            "maxLength": 500,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "type": {
+                            "enum": [
+                              "newsletter",
+                              "podcast",
+                            ],
+                            "type": "string",
+                          },
+                          "video_upload_id": {
+                            "anyOf": [
+                              {
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                "type": "string",
+                              },
+                              {
+                                "type": "null",
+                              },
+                            ],
+                          },
+                          "youtube_url": {
+                            "type": "null",
+                          },
+                        },
+                        "required": [
+                          "nodeId",
+                          "caption",
+                          "cta",
+                          "showBylines",
+                          "showDescription",
+                          "showImage",
+                          "size",
+                          "isEditorNode",
+                          "title",
+                          "publishedBylines",
+                          "post_date",
+                          "cover_image",
+                          "cover_image_alt",
+                          "canonical_url",
+                          "section_name",
+                          "video_upload_id",
+                          "id",
+                          "type",
+                          "reaction_count",
+                          "comment_count",
+                          "publication_id",
+                          "publication_name",
+                          "publication_logo_url",
+                          "belowTheFold",
+                          "youtube_url",
+                          "show_links",
+                          "feed_url",
+                        ],
+                        "type": "object",
+                      },
+                      "type": {
+                        "const": "digestPostEmbed",
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "type",
+                      "attrs",
+                    ],
+                    "type": "object",
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "attrs": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991,
+                            "type": "integer",
+                          },
+                          "name": {
+                            "maxLength": 500,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "photo_url": {
+                            "anyOf": [
+                              {
+                                "maxLength": 2048,
+                                "type": "string",
+                              },
+                              {
+                                "type": "null",
+                              },
+                            ],
+                          },
+                          "type": {
+                            "const": "user",
+                            "type": "string",
+                          },
+                          "url": {
+                            "type": "null",
+                          },
+                          "uuid": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "name",
+                          "id",
+                          "type",
+                          "url",
+                          "photo_url",
+                          "uuid",
+                        ],
+                        "type": "object",
+                      },
+                      "type": {
+                        "const": "substack_mentions",
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "type",
+                      "attrs",
+                    ],
+                    "type": "object",
+                  },
+                ],
+              },
+              "maxItems": 8,
+              "minItems": 1,
+              "type": "array",
             },
           },
           "required": [
@@ -13050,7 +14151,7 @@ exports[`stable output contracts > classifies any public schema drift as potenti
           "type": "integer",
         },
         "insert_blocks": {
-          "description": "Insert native youtube (youtube2.attrs.videoId) or button (button.attrs.text/url) blocks at top-level positions without reserializing other content. Embedded posts and mentions are not supported. No body, text_edits or allow_unsupported=true.",
+          "description": "Insert native youtube (youtube2.attrs.videoId), button (button.attrs.text/url) or post (digestPostEmbed card for a public post URL, at most 4) blocks at top-level positions without reserializing other content. For people, use insert_mentions. No body, text_edits or allow_unsupported=true.",
           "items": {
             "additionalProperties": false,
             "properties": {
@@ -13101,6 +14202,25 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                     ],
                     "type": "object",
                   },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "type": {
+                        "const": "post",
+                        "type": "string",
+                      },
+                      "url": {
+                        "description": "Public Substack post URL ending in /p/slug. The plan reads its public card data without credentials.",
+                        "maxLength": 2048,
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "type",
+                      "url",
+                    ],
+                    "type": "object",
+                  },
                 ],
               },
               "index": {
@@ -13117,6 +14237,33 @@ exports[`stable output contracts > classifies any public schema drift as potenti
             "type": "object",
           },
           "maxItems": 16,
+          "minItems": 1,
+          "type": "array",
+        },
+        "insert_mentions": {
+          "description": "Replace unique, unformatted paragraph or heading text with a native mention of a person. The plan looks up each public profile and previews the name and ID; publishing the post may notify that person. No body, text_edits, insert_blocks or allow_unsupported=true.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "find": {
+                "description": "Text to replace with the mention, such as @example. Must occur exactly once in the draft.",
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string",
+              },
+              "handle": {
+                "description": "Public Substack handle of the person, without @.",
+                "pattern": "^[A-Za-z0-9_]{1,64}$",
+                "type": "string",
+              },
+            },
+            "required": [
+              "find",
+              "handle",
+            ],
+            "type": "object",
+          },
+          "maxItems": 8,
           "minItems": 1,
           "type": "array",
         },
@@ -13307,6 +14454,260 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                       },
                       "type": {
                         "const": "button",
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "type",
+                      "attrs",
+                    ],
+                    "type": "object",
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "attrs": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "belowTheFold": {
+                            "const": false,
+                            "type": "boolean",
+                          },
+                          "canonical_url": {
+                            "maxLength": 2048,
+                            "type": "string",
+                          },
+                          "caption": {
+                            "maxLength": 2000,
+                            "type": "string",
+                          },
+                          "comment_count": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer",
+                          },
+                          "cover_image": {
+                            "anyOf": [
+                              {
+                                "maxLength": 2048,
+                                "type": "string",
+                              },
+                              {
+                                "type": "null",
+                              },
+                            ],
+                          },
+                          "cover_image_alt": {
+                            "type": "null",
+                          },
+                          "cta": {
+                            "type": "null",
+                          },
+                          "feed_url": {
+                            "type": "null",
+                          },
+                          "id": {
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991,
+                            "type": "integer",
+                          },
+                          "isEditorNode": {
+                            "const": true,
+                            "type": "boolean",
+                          },
+                          "nodeId": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string",
+                          },
+                          "post_date": {
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                            "type": "string",
+                          },
+                          "publication_id": {
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991,
+                            "type": "integer",
+                          },
+                          "publication_logo_url": {
+                            "anyOf": [
+                              {
+                                "maxLength": 2048,
+                                "type": "string",
+                              },
+                              {
+                                "type": "null",
+                              },
+                            ],
+                          },
+                          "publication_name": {
+                            "maxLength": 500,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "publishedBylines": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "bestseller_tier": {
+                                  "anyOf": [
+                                    {
+                                      "maximum": 9007199254740991,
+                                      "minimum": 0,
+                                      "type": "integer",
+                                    },
+                                    {
+                                      "type": "null",
+                                    },
+                                  ],
+                                },
+                                "bio": {
+                                  "anyOf": [
+                                    {
+                                      "maxLength": 2000,
+                                      "type": "string",
+                                    },
+                                    {
+                                      "type": "null",
+                                    },
+                                  ],
+                                },
+                                "id": {
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "type": "integer",
+                                },
+                                "is_guest": {
+                                  "type": "boolean",
+                                },
+                                "name": {
+                                  "maxLength": 500,
+                                  "minLength": 1,
+                                  "type": "string",
+                                },
+                                "photo_url": {
+                                  "anyOf": [
+                                    {
+                                      "maxLength": 2048,
+                                      "type": "string",
+                                    },
+                                    {
+                                      "type": "null",
+                                    },
+                                  ],
+                                },
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "bio",
+                                "photo_url",
+                                "is_guest",
+                                "bestseller_tier",
+                              ],
+                              "type": "object",
+                            },
+                            "maxItems": 20,
+                            "type": "array",
+                          },
+                          "reaction_count": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer",
+                          },
+                          "section_name": {
+                            "anyOf": [
+                              {
+                                "maxLength": 500,
+                                "minLength": 1,
+                                "type": "string",
+                              },
+                              {
+                                "type": "null",
+                              },
+                            ],
+                          },
+                          "showBylines": {
+                            "const": true,
+                            "type": "boolean",
+                          },
+                          "showDescription": {
+                            "const": true,
+                            "type": "boolean",
+                          },
+                          "showImage": {
+                            "const": true,
+                            "type": "boolean",
+                          },
+                          "show_links": {
+                            "type": "null",
+                          },
+                          "size": {
+                            "const": "sm",
+                            "type": "string",
+                          },
+                          "title": {
+                            "maxLength": 500,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "type": {
+                            "enum": [
+                              "newsletter",
+                              "podcast",
+                            ],
+                            "type": "string",
+                          },
+                          "video_upload_id": {
+                            "anyOf": [
+                              {
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                "type": "string",
+                              },
+                              {
+                                "type": "null",
+                              },
+                            ],
+                          },
+                          "youtube_url": {
+                            "type": "null",
+                          },
+                        },
+                        "required": [
+                          "nodeId",
+                          "caption",
+                          "cta",
+                          "showBylines",
+                          "showDescription",
+                          "showImage",
+                          "size",
+                          "isEditorNode",
+                          "title",
+                          "publishedBylines",
+                          "post_date",
+                          "cover_image",
+                          "cover_image_alt",
+                          "canonical_url",
+                          "section_name",
+                          "video_upload_id",
+                          "id",
+                          "type",
+                          "reaction_count",
+                          "comment_count",
+                          "publication_id",
+                          "publication_name",
+                          "publication_logo_url",
+                          "belowTheFold",
+                          "youtube_url",
+                          "show_links",
+                          "feed_url",
+                        ],
+                        "type": "object",
+                      },
+                      "type": {
+                        "const": "digestPostEmbed",
                         "type": "string",
                       },
                     },
@@ -13541,6 +14942,111 @@ exports[`stable output contracts > classifies any public schema drift as potenti
         "markdown_preview_truncated": {
           "type": "boolean",
         },
+        "mention_previews": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "find": {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string",
+              },
+              "handle": {
+                "pattern": "^[A-Za-z0-9_]{1,64}$",
+                "type": "string",
+              },
+              "left_context": {
+                "maxLength": 48,
+                "type": "string",
+              },
+              "node": {
+                "additionalProperties": false,
+                "properties": {
+                  "attrs": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991,
+                        "type": "integer",
+                      },
+                      "name": {
+                        "maxLength": 500,
+                        "minLength": 1,
+                        "type": "string",
+                      },
+                      "photo_url": {
+                        "anyOf": [
+                          {
+                            "maxLength": 2048,
+                            "type": "string",
+                          },
+                          {
+                            "type": "null",
+                          },
+                        ],
+                      },
+                      "type": {
+                        "const": "user",
+                        "type": "string",
+                      },
+                      "url": {
+                        "type": "null",
+                      },
+                      "uuid": {
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "name",
+                      "id",
+                      "type",
+                      "url",
+                      "photo_url",
+                      "uuid",
+                    ],
+                    "type": "object",
+                  },
+                  "type": {
+                    "const": "substack_mentions",
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "type",
+                  "attrs",
+                ],
+                "type": "object",
+              },
+              "path": {
+                "items": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer",
+                },
+                "maxItems": 100,
+                "type": "array",
+              },
+              "right_context": {
+                "maxLength": 48,
+                "type": "string",
+              },
+            },
+            "required": [
+              "path",
+              "left_context",
+              "find",
+              "handle",
+              "node",
+              "right_context",
+            ],
+            "type": "object",
+          },
+          "maxItems": 8,
+          "type": "array",
+        },
         "preflight": {
           "additionalProperties": false,
           "properties": {
@@ -13678,6 +15184,331 @@ exports[`stable output contracts > classifies any public schema drift as potenti
               "format": "uri",
               "maxLength": 2048,
               "type": "string",
+            },
+            "resolved_nodes": {
+              "description": "Post embeds or mentions looked up while planning, in input order. Apply writes these and does not look them up again.",
+              "items": {
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "attrs": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "belowTheFold": {
+                            "const": false,
+                            "type": "boolean",
+                          },
+                          "canonical_url": {
+                            "maxLength": 2048,
+                            "type": "string",
+                          },
+                          "caption": {
+                            "maxLength": 2000,
+                            "type": "string",
+                          },
+                          "comment_count": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer",
+                          },
+                          "cover_image": {
+                            "anyOf": [
+                              {
+                                "maxLength": 2048,
+                                "type": "string",
+                              },
+                              {
+                                "type": "null",
+                              },
+                            ],
+                          },
+                          "cover_image_alt": {
+                            "type": "null",
+                          },
+                          "cta": {
+                            "type": "null",
+                          },
+                          "feed_url": {
+                            "type": "null",
+                          },
+                          "id": {
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991,
+                            "type": "integer",
+                          },
+                          "isEditorNode": {
+                            "const": true,
+                            "type": "boolean",
+                          },
+                          "nodeId": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string",
+                          },
+                          "post_date": {
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                            "type": "string",
+                          },
+                          "publication_id": {
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991,
+                            "type": "integer",
+                          },
+                          "publication_logo_url": {
+                            "anyOf": [
+                              {
+                                "maxLength": 2048,
+                                "type": "string",
+                              },
+                              {
+                                "type": "null",
+                              },
+                            ],
+                          },
+                          "publication_name": {
+                            "maxLength": 500,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "publishedBylines": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "bestseller_tier": {
+                                  "anyOf": [
+                                    {
+                                      "maximum": 9007199254740991,
+                                      "minimum": 0,
+                                      "type": "integer",
+                                    },
+                                    {
+                                      "type": "null",
+                                    },
+                                  ],
+                                },
+                                "bio": {
+                                  "anyOf": [
+                                    {
+                                      "maxLength": 2000,
+                                      "type": "string",
+                                    },
+                                    {
+                                      "type": "null",
+                                    },
+                                  ],
+                                },
+                                "id": {
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "type": "integer",
+                                },
+                                "is_guest": {
+                                  "type": "boolean",
+                                },
+                                "name": {
+                                  "maxLength": 500,
+                                  "minLength": 1,
+                                  "type": "string",
+                                },
+                                "photo_url": {
+                                  "anyOf": [
+                                    {
+                                      "maxLength": 2048,
+                                      "type": "string",
+                                    },
+                                    {
+                                      "type": "null",
+                                    },
+                                  ],
+                                },
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "bio",
+                                "photo_url",
+                                "is_guest",
+                                "bestseller_tier",
+                              ],
+                              "type": "object",
+                            },
+                            "maxItems": 20,
+                            "type": "array",
+                          },
+                          "reaction_count": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer",
+                          },
+                          "section_name": {
+                            "anyOf": [
+                              {
+                                "maxLength": 500,
+                                "minLength": 1,
+                                "type": "string",
+                              },
+                              {
+                                "type": "null",
+                              },
+                            ],
+                          },
+                          "showBylines": {
+                            "const": true,
+                            "type": "boolean",
+                          },
+                          "showDescription": {
+                            "const": true,
+                            "type": "boolean",
+                          },
+                          "showImage": {
+                            "const": true,
+                            "type": "boolean",
+                          },
+                          "show_links": {
+                            "type": "null",
+                          },
+                          "size": {
+                            "const": "sm",
+                            "type": "string",
+                          },
+                          "title": {
+                            "maxLength": 500,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "type": {
+                            "enum": [
+                              "newsletter",
+                              "podcast",
+                            ],
+                            "type": "string",
+                          },
+                          "video_upload_id": {
+                            "anyOf": [
+                              {
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                "type": "string",
+                              },
+                              {
+                                "type": "null",
+                              },
+                            ],
+                          },
+                          "youtube_url": {
+                            "type": "null",
+                          },
+                        },
+                        "required": [
+                          "nodeId",
+                          "caption",
+                          "cta",
+                          "showBylines",
+                          "showDescription",
+                          "showImage",
+                          "size",
+                          "isEditorNode",
+                          "title",
+                          "publishedBylines",
+                          "post_date",
+                          "cover_image",
+                          "cover_image_alt",
+                          "canonical_url",
+                          "section_name",
+                          "video_upload_id",
+                          "id",
+                          "type",
+                          "reaction_count",
+                          "comment_count",
+                          "publication_id",
+                          "publication_name",
+                          "publication_logo_url",
+                          "belowTheFold",
+                          "youtube_url",
+                          "show_links",
+                          "feed_url",
+                        ],
+                        "type": "object",
+                      },
+                      "type": {
+                        "const": "digestPostEmbed",
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "type",
+                      "attrs",
+                    ],
+                    "type": "object",
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "attrs": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991,
+                            "type": "integer",
+                          },
+                          "name": {
+                            "maxLength": 500,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "photo_url": {
+                            "anyOf": [
+                              {
+                                "maxLength": 2048,
+                                "type": "string",
+                              },
+                              {
+                                "type": "null",
+                              },
+                            ],
+                          },
+                          "type": {
+                            "const": "user",
+                            "type": "string",
+                          },
+                          "url": {
+                            "type": "null",
+                          },
+                          "uuid": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "name",
+                          "id",
+                          "type",
+                          "url",
+                          "photo_url",
+                          "uuid",
+                        ],
+                        "type": "object",
+                      },
+                      "type": {
+                        "const": "substack_mentions",
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "type",
+                      "attrs",
+                    ],
+                    "type": "object",
+                  },
+                ],
+              },
+              "maxItems": 8,
+              "minItems": 1,
+              "type": "array",
             },
           },
           "required": [
@@ -15247,7 +17078,7 @@ exports[`stable output contracts > classifies any public schema drift as potenti
           "type": "integer",
         },
         "insert_blocks": {
-          "description": "Insert native youtube (youtube2.attrs.videoId) or button (button.attrs.text/url) blocks at top-level positions without reserializing other content. Embedded posts and mentions are not supported. No body, text_edits or allow_unsupported=true.",
+          "description": "Insert native youtube (youtube2.attrs.videoId), button (button.attrs.text/url) or post (digestPostEmbed card for a public post URL, at most 4) blocks at top-level positions without reserializing other content. For people, use insert_mentions. No body, text_edits or allow_unsupported=true.",
           "items": {
             "additionalProperties": false,
             "properties": {
@@ -15298,6 +17129,25 @@ exports[`stable output contracts > classifies any public schema drift as potenti
                     ],
                     "type": "object",
                   },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "type": {
+                        "const": "post",
+                        "type": "string",
+                      },
+                      "url": {
+                        "description": "Public Substack post URL ending in /p/slug. The plan reads its public card data without credentials.",
+                        "maxLength": 2048,
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "type",
+                      "url",
+                    ],
+                    "type": "object",
+                  },
                 ],
               },
               "index": {
@@ -15314,6 +17164,33 @@ exports[`stable output contracts > classifies any public schema drift as potenti
             "type": "object",
           },
           "maxItems": 16,
+          "minItems": 1,
+          "type": "array",
+        },
+        "insert_mentions": {
+          "description": "Replace unique, unformatted paragraph or heading text with a native mention of a person. The plan looks up each public profile and previews the name and ID; publishing the post may notify that person. No body, text_edits, insert_blocks or allow_unsupported=true.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "find": {
+                "description": "Text to replace with the mention, such as @example. Must occur exactly once in the draft.",
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string",
+              },
+              "handle": {
+                "description": "Public Substack handle of the person, without @.",
+                "pattern": "^[A-Za-z0-9_]{1,64}$",
+                "type": "string",
+              },
+            },
+            "required": [
+              "find",
+              "handle",
+            ],
+            "type": "object",
+          },
+          "maxItems": 8,
           "minItems": 1,
           "type": "array",
         },
@@ -15360,6 +17237,331 @@ exports[`stable output contracts > classifies any public schema drift as potenti
               "format": "uri",
               "maxLength": 2048,
               "type": "string",
+            },
+            "resolved_nodes": {
+              "description": "Post embeds or mentions looked up while planning, in input order. Apply writes these and does not look them up again.",
+              "items": {
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "attrs": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "belowTheFold": {
+                            "const": false,
+                            "type": "boolean",
+                          },
+                          "canonical_url": {
+                            "maxLength": 2048,
+                            "type": "string",
+                          },
+                          "caption": {
+                            "maxLength": 2000,
+                            "type": "string",
+                          },
+                          "comment_count": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer",
+                          },
+                          "cover_image": {
+                            "anyOf": [
+                              {
+                                "maxLength": 2048,
+                                "type": "string",
+                              },
+                              {
+                                "type": "null",
+                              },
+                            ],
+                          },
+                          "cover_image_alt": {
+                            "type": "null",
+                          },
+                          "cta": {
+                            "type": "null",
+                          },
+                          "feed_url": {
+                            "type": "null",
+                          },
+                          "id": {
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991,
+                            "type": "integer",
+                          },
+                          "isEditorNode": {
+                            "const": true,
+                            "type": "boolean",
+                          },
+                          "nodeId": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string",
+                          },
+                          "post_date": {
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                            "type": "string",
+                          },
+                          "publication_id": {
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991,
+                            "type": "integer",
+                          },
+                          "publication_logo_url": {
+                            "anyOf": [
+                              {
+                                "maxLength": 2048,
+                                "type": "string",
+                              },
+                              {
+                                "type": "null",
+                              },
+                            ],
+                          },
+                          "publication_name": {
+                            "maxLength": 500,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "publishedBylines": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "bestseller_tier": {
+                                  "anyOf": [
+                                    {
+                                      "maximum": 9007199254740991,
+                                      "minimum": 0,
+                                      "type": "integer",
+                                    },
+                                    {
+                                      "type": "null",
+                                    },
+                                  ],
+                                },
+                                "bio": {
+                                  "anyOf": [
+                                    {
+                                      "maxLength": 2000,
+                                      "type": "string",
+                                    },
+                                    {
+                                      "type": "null",
+                                    },
+                                  ],
+                                },
+                                "id": {
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "type": "integer",
+                                },
+                                "is_guest": {
+                                  "type": "boolean",
+                                },
+                                "name": {
+                                  "maxLength": 500,
+                                  "minLength": 1,
+                                  "type": "string",
+                                },
+                                "photo_url": {
+                                  "anyOf": [
+                                    {
+                                      "maxLength": 2048,
+                                      "type": "string",
+                                    },
+                                    {
+                                      "type": "null",
+                                    },
+                                  ],
+                                },
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "bio",
+                                "photo_url",
+                                "is_guest",
+                                "bestseller_tier",
+                              ],
+                              "type": "object",
+                            },
+                            "maxItems": 20,
+                            "type": "array",
+                          },
+                          "reaction_count": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer",
+                          },
+                          "section_name": {
+                            "anyOf": [
+                              {
+                                "maxLength": 500,
+                                "minLength": 1,
+                                "type": "string",
+                              },
+                              {
+                                "type": "null",
+                              },
+                            ],
+                          },
+                          "showBylines": {
+                            "const": true,
+                            "type": "boolean",
+                          },
+                          "showDescription": {
+                            "const": true,
+                            "type": "boolean",
+                          },
+                          "showImage": {
+                            "const": true,
+                            "type": "boolean",
+                          },
+                          "show_links": {
+                            "type": "null",
+                          },
+                          "size": {
+                            "const": "sm",
+                            "type": "string",
+                          },
+                          "title": {
+                            "maxLength": 500,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "type": {
+                            "enum": [
+                              "newsletter",
+                              "podcast",
+                            ],
+                            "type": "string",
+                          },
+                          "video_upload_id": {
+                            "anyOf": [
+                              {
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                "type": "string",
+                              },
+                              {
+                                "type": "null",
+                              },
+                            ],
+                          },
+                          "youtube_url": {
+                            "type": "null",
+                          },
+                        },
+                        "required": [
+                          "nodeId",
+                          "caption",
+                          "cta",
+                          "showBylines",
+                          "showDescription",
+                          "showImage",
+                          "size",
+                          "isEditorNode",
+                          "title",
+                          "publishedBylines",
+                          "post_date",
+                          "cover_image",
+                          "cover_image_alt",
+                          "canonical_url",
+                          "section_name",
+                          "video_upload_id",
+                          "id",
+                          "type",
+                          "reaction_count",
+                          "comment_count",
+                          "publication_id",
+                          "publication_name",
+                          "publication_logo_url",
+                          "belowTheFold",
+                          "youtube_url",
+                          "show_links",
+                          "feed_url",
+                        ],
+                        "type": "object",
+                      },
+                      "type": {
+                        "const": "digestPostEmbed",
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "type",
+                      "attrs",
+                    ],
+                    "type": "object",
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "attrs": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991,
+                            "type": "integer",
+                          },
+                          "name": {
+                            "maxLength": 500,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "photo_url": {
+                            "anyOf": [
+                              {
+                                "maxLength": 2048,
+                                "type": "string",
+                              },
+                              {
+                                "type": "null",
+                              },
+                            ],
+                          },
+                          "type": {
+                            "const": "user",
+                            "type": "string",
+                          },
+                          "url": {
+                            "type": "null",
+                          },
+                          "uuid": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "name",
+                          "id",
+                          "type",
+                          "url",
+                          "photo_url",
+                          "uuid",
+                        ],
+                        "type": "object",
+                      },
+                      "type": {
+                        "const": "substack_mentions",
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "type",
+                      "attrs",
+                    ],
+                    "type": "object",
+                  },
+                ],
+              },
+              "maxItems": 8,
+              "minItems": 1,
+              "type": "array",
             },
           },
           "required": [

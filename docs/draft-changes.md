@@ -174,7 +174,7 @@ All matches refer to the original, so replacements never feed into later finds.
 - Substack still receives a full draft body in one PUT. The same stale check,
   readback and concurrent editing limitations apply.
 
-## Insert YouTube and button blocks
+## Insert YouTube, button and post blocks
 
 `insert_blocks` adds native blocks at top-level positions in an existing draft
 without converting or reserializing anything else:
@@ -184,7 +184,8 @@ without converting or reserializing anything else:
   "draft_id": 42,
   "insert_blocks": [
     { "index": 3, "block": { "type": "youtube", "video_id": "exampleVid1" } },
-    { "index": 7, "block": { "type": "button", "text": "Subscribe", "url": "https://example.com/subscribe" } }
+    { "index": 7, "block": { "type": "button", "text": "Subscribe", "url": "https://example.com/subscribe" } },
+    { "index": 7, "block": { "type": "post", "url": "https://example.substack.com/p/example-post" } }
   ]
 }
 ~~~
@@ -193,10 +194,11 @@ without converting or reserializing anything else:
 | --- | --- |
 | `{ "type": "youtube", "video_id": "<11-character ID>" }` | `{"type":"youtube2","attrs":{"videoId":"<ID>"}}` |
 | `{ "type": "button", "text": "<label>", "url": "<https URL>" }` | `{"type":"button","attrs":{"url":"<URL>","text":"<label>"}}` |
+| `{ "type": "post", "url": "<public post URL>" }` | `{"type":"digestPostEmbed","attrs":{...}}`; see [Post cards](#post-cards) |
 
 The same change may update title, subtitle or audience. A body replacement or literal text edit must be a separate reviewed change. Positions and paywall sides refer to the original document.
 
-Only these attributes are written. Optional editor attributes such as start
+For YouTube and button blocks, only these attributes are written. Optional editor attributes such as start
 times, button actions or styles are not invented; the editor applies its own
 defaults. Video IDs must match `[A-Za-z0-9_-]{11}` (pass the ID, not a URL).
 Button labels are 1–200 characters on one line, without surrounding spaces.
@@ -206,7 +208,7 @@ Button URLs must be absolute HTTPS without credentials or whitespace. The previe
   by `get_draft` or `export_draft` (`/content/<index>`). The block goes before
   the block at that index; the block count appends. All indexes refer to the
   original body, and several inserts at one index keep their input order.
-- Use 1–16 inserts. Omit `body` and `text_edits` and leave `allow_unsupported`
+- Use 1–16 inserts. Omit `body`, `text_edits` and `insert_mentions` and leave `allow_unsupported`
   false; each plan makes one kind of body change.
 - An index past the end is refused, as is one that would separate a `footnote`
   block from the paragraph or footnote run before it. The body must be a
@@ -223,11 +225,73 @@ Button URLs must be absolute HTTPS without credentials or whitespace. The previe
 - The receipt binds the observed body, the exact inserts (including order) and
   the resulting payload. A changed index, block or body requires a new plan.
 
-Embedded Substack posts, mentions and other editor nodes are **not** created:
-their stored shapes have not been verified, and fabricating attributes could
-produce a block the editor rejects or renders differently. Existing embeds and
-mentions in a draft are preserved untouched by inserts and text edits. Use the
-Substack editor to add them.
+### Post cards
+
+A `post` block adds the card Substack shows for an embedded post. The card is a
+snapshot: Substack stores the title, image, byline and counts in the draft, and
+they do not update later.
+
+- The plan reads the post's public JSON once, without cookies or any other
+  credential. The host must be `*.substack.com`, a configured publication or an
+  origin in `SUBSTACK_PUBLIC_READ_ORIGINS`; otherwise the plan fails with
+  `lookup_host_not_allowed`.
+- Copied from the post: `title`, `caption` (the public opening text, or the
+  description), `publishedBylines`, `post_date`, `cover_image`, `canonical_url`,
+  `section_name`, `video_upload_id`, `id`, `type`, `reaction_count`,
+  `comment_count`, and the publication's ID, name and logo. Captions and bios are
+  cut at 1,000 characters.
+- Fixed values: `size: "sm"`, `isEditorNode`, `showBylines`, `showDescription`
+  and `showImage` true, `belowTheFold` false, and `cta`, `cover_image_alt`,
+  `youtube_url`, `show_links` and `feed_url` null. `nodeId` is a new UUID.
+- Only posts open to everyone (`audience` is `everyone`), of type `newsletter`
+  or `podcast`, whose data names the publication are accepted, and the post must be on the requested address or
+  another address of the same publication. Images, bios, `section_name`,
+  `video_upload_id` and `bestseller_tier` may be null. Anything else missing or
+  unfamiliar fails with `lookup_failed`; counts are never assumed.
+- At most 4 post blocks per change.
+
+## Mention a person
+
+`insert_mentions` replaces existing text with a native mention:
+
+~~~json
+{
+  "draft_id": 42,
+  "insert_mentions": [{ "find": "@example", "handle": "example" }]
+}
+~~~
+
+- `find` must occur exactly once in the visible text, counting repeats split by
+  formatting. It must sit in a paragraph or heading, in text without
+  formatting. Text inside a link, bold or any other mark is refused with
+  `unsafe_mention`, as is text that overlaps another mention.
+- `handle` is the person's public Substack handle without `@`. The plan reads that
+  public profile without credentials. A profile that is missing, has no name or
+  has a different handle fails with `lookup_failed`.
+- **Check the name and ID in `mention_previews` before applying.** Publishing the
+  post may notify that person.
+- The node written is
+  `{"type":"substack_mentions","attrs":{"name","id","type":"user","url":null,"photo_url","uuid"}}`.
+  Every other byte of the body is kept, including escapes in the text around it.
+- Use 1–8 mentions. Omit `body`, `text_edits` and `insert_blocks`.
+
+For both features the plan receipt carries the looked-up nodes in
+`resolved_nodes`. Apply writes exactly those and never looks them up again, so a
+post or profile that changes after planning does not change the reviewed draft.
+Pass the complete receipt back unchanged.
+
+### What is not created
+
+These are left out because their stored form is not established well enough:
+
+- Mentions of a publication. Public examples disagree on `url` and `photo_url`,
+  and the ID can only be found indirectly.
+- Cards for Notes, publications, podcasts from other sites or paid-preview
+  layouts, and other card sizes or button labels.
+- YouTube start times, and button styles or actions.
+
+Existing nodes of these kinds are preserved untouched. Use the Substack editor to
+add them.
 
 ### Editor verification
 
@@ -238,17 +302,19 @@ dedicated test publication:
 
 1. Create a clearly labeled, unpublished synthetic draft with a paragraph, a
    paywall and a paragraph after it.
-2. Plan and apply one `youtube` insert before the paywall and one `button`
-   insert after it, using a public test video ID and a test URL.
+2. Plan and apply one `youtube` insert before the paywall and one `button` and
+   one `post` insert after it, using a public test video ID, a test URL and a
+   public post you own. Then plan and apply one mention of your own handle.
 3. Read the draft back and confirm the body equals the planned payload.
 4. Open the editor: the video should show as an embed with the expected
-   thumbnail, and the button should show the label and link to the URL. Check
-   that both sit on the planned side of the paywall and that saving in the
-   editor does not drop either node.
+   thumbnail, the button should show the label and link to the URL, the post
+   should show as a card, and the mention should link to your profile. Check
+   that the blocks sit on the planned side of the paywall and that saving in the
+   editor does not drop any node.
 5. Compare the body after an editor save with the inserted nodes. Record
    attributes the editor adds (for example defaults) without private content.
 6. Leave cleanup manual. Do not publish the draft or delete it automatically.
 
 Record the candidate SHA, the result and any differences. Until that check is
-recorded here, treat rendering of API-written `youtube2` and `button` nodes as
+recorded here, treat rendering of API-written `youtube2`, `button`, `digestPostEmbed` and `substack_mentions` nodes as
 unverified and review each draft in Substack.

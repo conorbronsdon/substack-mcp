@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { blockInserts, insertNativeBlocks, nativeNode, rootContentSpans, type BlockInserts } from "../api/native-blocks.js";
 
 // Synthetic draft: a linked paragraph with a footnote, a paywall, and opaque nodes
-// standing in for shapes this release does not create (embeds, mentions).
+// standing in for shapes this release does not create.
 const body = ' {\n "type":"doc","content":[' +
   '{"type":"paragraph","content":[{"type":"text","text":"Intro with "},{"type":"text","marks":[{"type":"link","attrs":{"href":"https://example.com/a"}}],"text":"a link"},{"type":"footnoteAnchor","attrs":{"number":1}}]},' +
   '{"type":"footnote","attrs":{"number":1},"content":[{"type":"paragraph","content":[{"type":"text","text":"Note"}]}]},' +
@@ -40,6 +40,10 @@ describe("typed native blocks", () => {
     { type: "button", text: "Go", url: "https://example.com", action: "subscribe" },
     { type: "embedded_post", url: "https://example.substack.com/p/post" },
     { type: "mention", name: "example" },
+    { type: "post", url: "http://example.substack.com/p/post" }, { type: "post", url: "https://example.substack.com/p/post?utm=1" },
+    { type: "post", url: "https://example.substack.com/p/post#comments" }, { type: "post", url: "https://example.substack.com/archive" },
+    { type: "post", url: "https://user:pass@example.substack.com/p/post" }, { type: "post", url: "https://127.0.0.1/p/post" },
+    { type: "post", url: "https://example.substack.com/p/post", title: "Invented" },
     { type: "youtube2", attrs: { videoId: "exampleVid1" } },
   ])("rejects unsupported or unverified shape %j", block => {
     expect(blockInserts.safeParse([{ index: 0, block }]).success).toBe(false);

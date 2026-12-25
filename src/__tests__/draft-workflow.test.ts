@@ -166,6 +166,18 @@ describe("draft CLI", () => {
     await writeFile(path, content); expect(await runDrafts(["plan", "--input", path], () => [credentials], io())).toBe(2);
     expect(f.requests).toEqual([]);
   });
+  it("can look up a post from any configured publication", async () => {
+    const dir = await scratch(), input = join(dir, "changes.json"), other = { ...credentials, key: "other", publicationUrl: "https://letter.example.org" };
+    const plan = async (publications: typeof credentials[]) => {
+      fixture(); const output = io();
+      expect(await runDrafts(["plan", "--input", input, "--publication", credentials.key], () => publications, output)).toBe(1);
+      return JSON.parse(output.error.mock.calls[0][0]).code;
+    };
+    await writeFile(input, JSON.stringify({ draft_id: 42, insert_blocks: [{ index: 0, block: { type: "post", url: "https://letter.example.org/p/example-post" } }] }));
+    // The fixture serves no public posts, so an allowed host gets as far as the lookup.
+    expect(await plan([credentials, other])).toBe("lookup_failed");
+    expect(await plan([credentials])).toBe("lookup_host_not_allowed");
+  });
   it.each(["normal", "conflict", "readback_failure"] as const)("shares core logic and returns the documented %s exit", async mode => {
     const f = fixture(), dir = await scratch(), input = join(dir, "changes.json"), planPath = join(dir, "plan.json"), output = io();
     await writeFile(input, JSON.stringify({ draft_id: 42, title: "After" }));

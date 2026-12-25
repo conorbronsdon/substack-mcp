@@ -1,6 +1,9 @@
 import { createHash } from "node:crypto";
 import { editNativeText, editPreviews, textEdits } from "./native-text.js";
 import { insertNativeBlocks, blockInserts, blockInsertPreviews } from "./native-blocks.js";
+import { insertNativeMentions, mentionInserts, mentionPreviews } from "./native-mentions.js";
+import { postSlug, resolvedNodes, type MentionNode, type NativeResolver, type PostEmbedNode } from "./native-resolved.js";
+import { PublicReadError } from "./public-reader.js";
 import { z } from "zod";
 import { publicationOrigin } from "../auth/validate-credentials.js";
 import { convertMarkdown, MAX_MARKDOWN_CHARS, type UnsupportedMarkdownNode } from "../utils/markdown-to-prosemirror.js";
@@ -49,6 +52,7 @@ export const draftChangesInput = z.object({
   body: z.string().max(MAX_MARKDOWN_CHARS).optional(),
   text_edits: textEdits.optional(),
   insert_blocks: blockInserts.optional(),
+  insert_mentions: mentionInserts.optional(),
   audience: z.enum(["everyone", "only_paid", "founding", "only_free"]).optional(),
   slug: z.string().min(1).max(MAX_SLUG_CHARS).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).optional()
     .describe("URL slug: lowercase ASCII letters, digits and single hyphens. Sent as `slug`."),
@@ -68,6 +72,7 @@ export const draftPlanReceipt = z.object({
   format_version: z.literal(1), conversion_contract: z.literal(CONVERSION_CONTRACT),
   publication: publicationKey, publication_url: z.string().url().max(2048), publication_id: id, draft_id: id,
   observed_at: z.string().datetime(), baseline_sha256: hash, payload_sha256: hash,
+  resolved_nodes: resolvedNodes.optional().describe("Post embeds or mentions looked up while planning, in input order. Apply writes these and does not look them up again."),
 }).strict();
 export const draftApplyInput = draftChangesInput.extend({ receipt: draftPlanReceipt }).strict();
 export type DraftChangesInput = z.input<typeof draftChangesInput>;
@@ -93,6 +98,7 @@ export const draftPlanOutput = z.object({
   changes: z.array(z.object({ field, before: valueSummary, after: valueSummary, preview_format: z.enum(["text", "serialized_prosemirror"]) })).max(MAX_FIELDS),
   text_edit_previews: editPreviews.optional(),
   block_insert_previews: blockInsertPreviews.optional(),
+  mention_previews: mentionPreviews.optional(),
   proposed_markdown_preview: z.string().max(2000).nullable(), markdown_preview_truncated: z.boolean(),
   unsupported_nodes: z.array(diagnostic).max(100), preflight: preflightSchema,
   scheduling_fields_not_returned: z.array(z.string().max(64)).max(6), scheduling_policy: z.literal(schedulingPolicy),
@@ -115,6 +121,9 @@ export type DraftChangeResult = z.output<typeof draftApplyOutput>;
 const messages = {
   unsafe_text_edit: "Each find must occur exactly once in a single editable paragraph or heading text run. Check for overlap, repeated text or unsupported draft structure. No write was attempted.",
   unsafe_block_insert: "Each insert index must be within the draft's top-level blocks and must not separate a footnote from the content before it. The draft body must be a well-formed document within limits. Paywalls must be top-level blocks. No write was attempted.",
+  unsafe_mention: "Each find must occur exactly once, in unformatted paragraph or heading text, without overlap. Text inside links or other formatting is refused. No write was attempted.",
+  lookup_failed: "A public post or profile (see invalid_fields) could not be read, or lacks data the native block needs. Only public newsletter and podcast posts can be embedded. Check the URL or handle. No write was attempted.",
+  lookup_host_not_allowed: "The post URL is on a host that is not allowed for public reads. Use its substack.com address or add the origin to SUBSTACK_PUBLIC_READ_ORIGINS. No write was attempted.",
   invalid_input: "Invalid or oversized draft changes. No write was attempted.",
   unhosted_cover_image: "cover_image must be a Substack-hosted HTTPS image URL, such as one returned by upload_image, or null to remove the cover. Upload the image explicitly first; draft updates never fetch or upload images. No write was attempted.",
   setting_not_returned: "The draft did not return one or more requested fields (see invalid_fields), so they cannot be previewed, stale-checked or verified. Change them in Substack. No write was attempted.",
@@ -198,8 +207,8 @@ function normalize(input: DraftChangesInput) {
   if (!parsed.success) throw new DraftChangeError("invalid_input");
   const changes = parsed.data;
   const fields = (Object.keys(editable) as EditableField[]).filter(key => changes[key] !== undefined);
-  // One body operation per plan: Markdown replacement, literal text edits or block inserts.
-  const native = [changes.text_edits, changes.insert_blocks].filter(Boolean).length;
+  // One body operation per plan: Markdown replacement, literal text edits, block inserts or mentions.
+  const native = [changes.text_edits, changes.insert_blocks, changes.insert_mentions].filter(Boolean).length;
   if (native) {
     if (native > 1 || changes.body !== undefined || changes.allow_unsupported) throw new DraftChangeError("invalid_input");
     fields.push("body");
@@ -224,8 +233,37 @@ function normalize(input: DraftChangesInput) {
   const payloadHash = sha(canonical({ conversion_contract: CONVERSION_CONTRACT, changes, payload }));
   return { changes, payload, fields, diagnostics, payloadHash };
 }
+type Resolved = z.output<typeof resolvedNodes>;
+type Changes = z.output<typeof draftChangesInput>;
+/** Post URLs or handles this change needs looked up, in input order. */
+function lookups(changes: Changes) {
+  return [
+    ...(changes.insert_blocks ?? []).flatMap(({ block }, i) => block.type === "post" ? [{ kind: "post" as const, value: block.url, field: `/insert_blocks/${i}/block/url` }] : []),
+    ...(changes.insert_mentions ?? []).map(({ handle }, i) => ({ kind: "mention" as const, value: handle, field: `/insert_mentions/${i}/handle` })),
+  ];
+}
+async function lookUp(changes: Changes, resolver: NativeResolver | undefined): Promise<Resolved | undefined> {
+  const wanted = lookups(changes);
+  if (!wanted.length) return;
+  return Promise.all(wanted.map(async ({ kind, value, field }) => {
+    try {
+      if (!resolver) throw new Error("No public reader");
+      return kind === "post" ? await resolver.postEmbed(value) : await resolver.mention(value);
+    } catch (error) {
+      throw new DraftChangeError(error instanceof PublicReadError && error.code === "host_not_allowed" ? "lookup_host_not_allowed" : "lookup_failed", [], [field]);
+    }
+  }));
+}
+/** A receipt must carry exactly the lookups its change needs, and each embed must be for the requested post. */
+function matchesLookups(changes: Changes, resolved: Resolved): boolean {
+  const wanted = lookups(changes);
+  return wanted.length === resolved.length && wanted.every(({ kind, value }, i) => {
+    const node = resolved[i];
+    return kind === "post" ? node.type === "digestPostEmbed" && postSlug(node.attrs.canonical_url) === postSlug(value) : node.type === "substack_mentions";
+  });
+}
 /** Native body operations resolve against the observed body; the payload hash then binds the result. */
-function resolveNativeBody(normalized: ReturnType<typeof normalize>, snapshot: Snapshot) {
+function resolveNativeBody(normalized: ReturnType<typeof normalize>, snapshot: Snapshot, resolved: Resolved = []) {
   const { changes, payload } = normalized;
   if (changes.text_edits) {
     let result;
@@ -238,12 +276,21 @@ function resolveNativeBody(normalized: ReturnType<typeof normalize>, snapshot: S
   }
   if (changes.insert_blocks) {
     let result;
-    try { result = insertNativeBlocks(snapshot.draft_body, changes.insert_blocks, MAX_BODY_CHARS); }
+    try { result = insertNativeBlocks(snapshot.draft_body, changes.insert_blocks, MAX_BODY_CHARS, resolved as PostEmbedNode[]); }
     catch { throw new DraftChangeError("unsafe_block_insert"); }
     if (!result) throw new DraftChangeError("unsafe_block_insert");
     payload.draft_body = result.updated;
     normalized.payloadHash = sha(canonical({ conversion_contract: CONVERSION_CONTRACT, changes, payload }));
     return { block_insert_previews: result.previews };
+  }
+  if (changes.insert_mentions) {
+    let result;
+    try { result = insertNativeMentions(snapshot.draft_body, changes.insert_mentions, resolved as MentionNode[], MAX_BODY_CHARS); }
+    catch { throw new DraftChangeError("unsafe_mention"); }
+    if (!result) throw new DraftChangeError("unsafe_mention");
+    payload.draft_body = result.updated;
+    normalized.payloadHash = sha(canonical({ conversion_contract: CONVERSION_CONTRACT, changes, payload }));
+    return { mention_previews: result.previews };
   }
   return {};
 }
@@ -289,19 +336,20 @@ function bounded<T>(value: T): T {
   return value;
 }
 
-/** Two reads, no writes or storage. An unchanged operation returns an empty diff. */
-export async function planDraftUpdate(client: DraftChangeClient, input: DraftChangesInput, publication: string): Promise<DraftChangePlan> {
+/** Two reads, plus one credential-free public read per post embed or mention. No writes or storage. An unchanged operation returns an empty diff. */
+export async function planDraftUpdate(client: DraftChangeClient, input: DraftChangesInput, publication: string, resolver?: NativeResolver): Promise<DraftChangePlan> {
   const normalized = normalize(input);
   const target = selection(client, normalized.changes.draft_id, publication);
   const { snapshot, publicationId } = await readBefore(client, target.draftId);
   requireReturned(snapshot, normalized);
-  const previews = resolveNativeBody(normalized, snapshot);
+  const resolved = await lookUp(normalized.changes, resolver);
+  const previews = resolveNativeBody(normalized, snapshot, resolved);
   const changed = changedFields(snapshot, normalized);
   const result = draftPlanOutput.safeParse({
     format_version: 1,
     receipt: { format_version: 1, conversion_contract: CONVERSION_CONTRACT, publication, publication_url: target.origin,
       publication_id: publicationId, draft_id: target.draftId, observed_at: new Date().toISOString(),
-      baseline_sha256: snapshotHash(snapshot), payload_sha256: normalized.payloadHash },
+      baseline_sha256: snapshotHash(snapshot), payload_sha256: normalized.payloadHash, ...(resolved ? { resolved_nodes: resolved } : {}) },
     editor_url: target.editorUrl, changed_fields: changed,
     changes: changed.map(key => ({ field: key, before: summarize(observed(snapshot, key) as FieldValue), after: summarize(proposed(normalized, key) as FieldValue), preview_format: key === "body" ? "serialized_prosemirror" : "text" })),
     ...previews,
@@ -324,14 +372,15 @@ export async function applyDraftUpdate(client: DraftChangeClient, input: DraftAp
   const normalized = normalize(changes);
   const target = selection(client, changes.draft_id, publication);
   if (receipt.draft_id !== target.draftId || receipt.publication !== publication || receipt.publication_url !== target.origin) throw new DraftChangeError("invalid_receipt");
-  const nativeBody = !!(changes.text_edits || changes.insert_blocks);
+  if (!matchesLookups(normalized.changes, receipt.resolved_nodes ?? [])) throw new DraftChangeError("invalid_receipt");
+  const nativeBody = !!(changes.text_edits || changes.insert_blocks || changes.insert_mentions);
   if (!nativeBody && receipt.payload_sha256 !== normalized.payloadHash) throw new DraftChangeError("payload_changed");
   const { snapshot, publicationId } = await readBefore(client, target.draftId);
   if (receipt.publication_id !== publicationId) throw new DraftChangeError("invalid_receipt");
   if (receipt.baseline_sha256 !== snapshotHash(snapshot)) throw new DraftChangeError("stale_draft");
   requireReturned(snapshot, normalized);
   if (nativeBody) {
-    resolveNativeBody(normalized, snapshot);
+    resolveNativeBody(normalized, snapshot, receipt.resolved_nodes);
     if (receipt.payload_sha256 !== normalized.payloadHash) throw new DraftChangeError("payload_changed");
   }
   const changed = changedFields(snapshot, normalized);

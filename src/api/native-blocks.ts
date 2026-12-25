@@ -1,11 +1,12 @@
 import { z } from "zod";
+import { compactPostEmbed, MAX_POST_EMBEDS, postUrlInput, type PostEmbedNode } from "./native-resolved.js";
 
 /**
  * Typed native blocks that can be inserted into an existing draft. Only shapes
- * with known editor attributes are offered: `youtube2` with `attrs.videoId`, and
- * `button` with `attrs.url` and `attrs.text`. No other attribute is invented.
- * Embedded posts, mentions and other editor nodes have no verified shape here;
- * they are preserved byte-for-byte in existing drafts but cannot be created.
+ * with known editor attributes are offered: `youtube2` with `attrs.videoId`,
+ * `button` with `attrs.url` and `attrs.text`, and `digestPostEmbed` built from a
+ * public post (native-resolved.ts). Other editor nodes are preserved
+ * byte-for-byte in existing drafts but cannot be created.
  */
 const MAX_INSERTS = 16;
 const MAX_INDEX = 10_000;
@@ -32,6 +33,10 @@ export const nativeBlock = z.discriminatedUnion("type", [
     text: label.describe("Button label shown to readers."),
     url: z.string().max(2048).refine(safeHttpsUrl, "Absolute HTTPS URL without credentials or whitespace").describe("Absolute HTTPS destination."),
   }).strict(),
+  z.object({
+    type: z.literal("post"),
+    url: postUrlInput.describe("Public Substack post URL ending in /p/slug. The plan reads its public card data without credentials."),
+  }).strict(),
 ]);
 export type NativeBlockInput = z.output<typeof nativeBlock>;
 
@@ -40,22 +45,24 @@ export const blockInserts = z.array(z.object({
     .describe("Zero-based top-level position in the current draft body. The block is inserted before the block at this index; the block count appends. Indexes refer to the original body."),
   block: nativeBlock,
 }).strict()).min(1).max(MAX_INSERTS)
-  .describe("Insert native youtube (youtube2.attrs.videoId) or button (button.attrs.text/url) blocks at top-level positions without reserializing other content. Embedded posts and mentions are not supported. No body, text_edits or allow_unsupported=true.");
+  .refine(inserts => inserts.filter(({ block }) => block.type === "post").length <= MAX_POST_EMBEDS, `At most ${MAX_POST_EMBEDS} post embeds per change`)
+  .describe("Insert native youtube (youtube2.attrs.videoId), button (button.attrs.text/url) or post (digestPostEmbed card for a public post URL, at most 4) blocks at top-level positions without reserializing other content. For people, use insert_mentions. No body, text_edits or allow_unsupported=true.");
 export type BlockInserts = z.output<typeof blockInserts>;
 
 const neighbor = z.object({ type: z.string().max(128).nullable(), text: z.string().max(CONTEXT_CHARS) });
 export const blockInsertPreviews = z.array(z.object({
   index: z.number().int().nonnegative().max(MAX_INDEX),
-  node: z.discriminatedUnion("type", [
+  node: z.union([
     z.object({ type: z.literal("youtube2"), attrs: z.object({ videoId: z.string().regex(/^[A-Za-z0-9_-]{11}$/) }).strict() }).strict(),
     z.object({ type: z.literal("button"), attrs: z.object({ url: z.string().max(2048).refine(safeHttpsUrl), text: label }).strict() }).strict(),
+    compactPostEmbed,
   ]),
   paywall: z.enum(["no_paywall", "before_paywall", "after_paywall", "multiple_paywalls"]),
   previous: neighbor, next: neighbor,
 })).max(MAX_INSERTS);
 
-/** The exact node written for a validated input. */
-export function nativeNode(block: NativeBlockInput): z.output<typeof blockInsertPreviews>[number]["node"] {
+/** The exact node written for a validated input that needs no lookup. */
+export function nativeNode(block: Exclude<NativeBlockInput, { type: "post" }>): z.output<typeof blockInsertPreviews>[number]["node"] {
   return block.type === "youtube"
     ? { type: "youtube2" as const, attrs: { videoId: block.video_id } }
     : { type: "button" as const, attrs: { url: new URL(block.url).href, text: block.text } };
@@ -182,9 +189,11 @@ function summarizeNeighbor(node: unknown, fromEnd: boolean) {
  * body outside the inserted text is kept, including attributes beyond JS number
  * precision, unknown nodes, marks and paywalls. Returns undefined for an unsafe
  * position or unsupported document; throws for malformed or oversized input.
+ * `embeds` holds the resolved node of each post insert, in input order.
  */
-export function insertNativeBlocks(body: string | null, inserts: BlockInserts, limit: number) {
-  if (!body) return;
+export function insertNativeBlocks(body: string | null, inserts: BlockInserts, limit: number, embeds: PostEmbedNode[] = []) {
+  if (!body || embeds.length !== inserts.filter(({ block }) => block.type === "post").length) return;
+  const remaining = [...embeds];
   const doc: unknown = JSON.parse(body);
   if (!object(doc) || doc.type !== "doc" || !Array.isArray(doc.content)) return;
   let nodes = 0;
@@ -209,7 +218,7 @@ export function insertNativeBlocks(body: string | null, inserts: BlockInserts, l
     // An index past the end, or one that separates a footnote from the paragraph
     // or footnote run before it, would change the editor's footnote layout.
     if (index > content.length || content[index]?.type === "footnote") return;
-    const node = nativeNode(block);
+    const node = block.type === "post" ? remaining.shift()! : nativeNode(block);
     const serialized = JSON.stringify(node);
     grouped.set(index, [...grouped.get(index) ?? [], serialized]);
     previews.push({

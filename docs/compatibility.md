@@ -59,9 +59,9 @@ not a prerequisite for the stability release.
 
 The default catalog contains 40 tools. Clients that cache schemas should refresh
 them and generate new draft plans before applying edits. The additional draft
-settings affect stale checks. Review native buttons, videos and settings in
-the Substack editor before publishing. Native post embeds and mentions can be
-preserved but cannot be inserted through this interface.
+settings affect stale checks. Review native buttons, videos, post
+cards, mentions and settings in the Substack editor before publishing. Mentions
+of publications can be preserved but cannot be inserted through this interface.
 
 [Audience reports](audience.md) return aggregate observations. An empty report
 does not imply zero activity. [Post rankings](analytics-rankings.md) keep the

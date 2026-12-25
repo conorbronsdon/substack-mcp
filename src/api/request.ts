@@ -112,7 +112,8 @@ async function request(url: string, options: RequestInit, timeoutMs: number, for
       // response; its text is never surfaced. Every other auth/rate-limit body is discarded unread,
       // so a stalled body cannot hold an auth failure open.
       let reauthentication = false;
-      const json = /application\/json/i.test(response.headers.get("content-type") ?? "");
+      // Media type only, so a parameter that mentions JSON does not count; +json types do.
+      const json = /^application\/(?:[\w.-]+\+)?json$/i.test((response.headers.get("content-type") ?? "").split(";")[0].trim());
       if (response.status === 403 && json) {
         // The timer signal covers a stalled read; the explicit deadline covers reads that stay ready.
         const probe = AbortSignal.any([signal, AbortSignal.timeout(REAUTH_PROBE_MS)]);

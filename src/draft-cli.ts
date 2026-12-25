@@ -1,4 +1,5 @@
 import { resolvePublications, resolveSelectedPublications } from "./auth/resolve-publications.js";
+import { publicationOrigin } from "./auth/validate-credentials.js";
 import { SubstackClient } from "./api/client.js";
 import { planDraftUpdate, applyDraftUpdate, draftChangesInput, draftPlanOutput, DraftChangeError } from "./api/draft-changes.js";
 import { nativeResolver } from "./api/native-resolved.js";
@@ -46,7 +47,7 @@ export async function runDrafts(args: string[], load: () => ReturnType<typeof re
     const client = new SubstackClient(selected.publicationUrl, selected.sessionToken, selected.userId, process.env.SUBSTACK_USER_AGENT,
       Number(process.env.SUBSTACK_REQUEST_TIMEOUT_MS) || undefined);
     if (action === "plan") {
-      io.out(JSON.stringify(await planDraftUpdate(client, input, selected.key, nativeResolver(configuredPublicReader([client.origin]))), null, 2));
+      io.out(JSON.stringify(await planDraftUpdate(client, input, selected.key, nativeResolver(configuredPublicReader(pubs.flatMap(p => publicationOrigin(p.publicationUrl) ?? [])))), null, 2));
       return 0;
     }
     const result = await applyDraftUpdate(client, { ...input, receipt: receipt! }, selected.key);

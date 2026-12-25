@@ -68,7 +68,7 @@ describe("post embeds", () => {
   it.each([
     { canonical_url: "https://example.substack.com/p/another" }, { type: "thread" }, { type: "restack" }, { title: null }, { id: "501" }, { publication_id: 8 },
     { publishedBylines: [] }, { cover_image: "javascript:alert(1)" }, { cover_image: "http://example.com/a.png" }, { post_date: "yesterday" }, { video_upload_id: "not-a-uuid" },
-    { reaction_count: undefined }, { comment_count: null }, { publishedBylines: [{ ...post.publishedBylines[0], is_guest: undefined }] },
+    { audience: "only_paid" }, { audience: undefined }, { reaction_count: undefined }, { comment_count: null }, { publishedBylines: [{ ...post.publishedBylines[0], is_guest: undefined }] },
     { canonical_url: "https://other.substack.com/p/example-post" }, { canonical_url: "https://other.example.org/p/example-post" },
   ])("refuses missing or unfamiliar data %j", changes => {
     expect(() => postEmbedFrom({ ...post, ...changes }, url)).toThrow();

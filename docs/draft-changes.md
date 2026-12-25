@@ -243,8 +243,8 @@ they do not update later.
 - Fixed values: `size: "sm"`, `isEditorNode`, `showBylines`, `showDescription`
   and `showImage` true, `belowTheFold` false, and `cta`, `cover_image_alt`,
   `youtube_url`, `show_links` and `feed_url` null. `nodeId` is a new UUID.
-- Only public posts of type `newsletter` or `podcast` whose data names the
-  publication are accepted, and the post must be on the requested address or
+- Only posts open to everyone (`audience` is `everyone`), of type `newsletter`
+  or `podcast`, whose data names the publication are accepted, and the post must be on the requested address or
   another address of the same publication. Images, bios, `section_name`,
   `video_upload_id` and `bestseller_tier` may be null. Anything else missing or
   unfamiliar fails with `lookup_failed`; counts are never assumed.

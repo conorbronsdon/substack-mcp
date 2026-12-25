@@ -63,7 +63,7 @@ export interface NativeResolver {
 }
 
 const publicPost = z.object({
-  id, title: name, type: z.enum(["newsletter", "podcast"]), canonical_url: postUrlInput, publication_id: id,
+  id, title: name, type: z.enum(["newsletter", "podcast"]), audience: z.literal("everyone"), canonical_url: postUrlInput, publication_id: id,
   post_date: z.string(), cover_image: z.string().nullish(), section_name: name.nullish(), video_upload_id: z.string().nullish(),
   truncated_body_text: z.string().nullish(), description: z.string().nullish(), reaction_count: count, comment_count: count,
   publishedBylines: z.array(z.object({

@@ -11,6 +11,9 @@ and the git tag history (`v0.1.0`–`v0.5.0`).
 ### Added
 - `plan_draft_update`, `update_draft` and `drafts plan/apply` can add native [post cards](docs/draft-changes.md#post-cards) and [mentions of a person](docs/draft-changes.md#mention-a-person) to an existing draft (#245). `insert_blocks` accepts `{ "type": "post", "url": ... }`, and the new `insert_mentions` replaces unique, unformatted text. The plan looks each one up from public data without credentials and previews the exact node; the receipt carries it in `resolved_nodes`, so apply writes what was reviewed without looking it up again. Mentions of publications are still not created. Editor rendering of these API-written nodes is not yet verified; see [editor verification](docs/draft-changes.md#editor-verification).
 
+### Fixed
+- A 403 is no longer reported as an expired session (#221). `auth_reason` is now `forbidden` when the response declares a JSON content type and `forbidden_non_json` when it does not, which is often a proxy such as Cloudflare. A 401 is still `invalid_or_expired`, and `reauthentication_required` is unchanged. Calendar sync reports `substack_forbidden` and `substack_forbidden_non_json` to match, so update any alert that matched `substack_invalid_or_expired` for a 403. See [Authentication reasons](docs/errors.md#authentication-reasons). This does not change what `create_note` sends.
+
 ## [1.7.0] - 2026-12-15
 
 ### Added

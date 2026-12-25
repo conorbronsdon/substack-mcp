@@ -635,6 +635,8 @@ The account-wide `restack` tool uses an explicit reader `account_user_id` instea
 
 Substack session tokens expire periodically (typically ~90 days). If you get authentication errors, re-run `substack-mcp login` to refresh the stored session, or copy a fresh cookie from DevTools on the matching publication host and update the env var. Custom domains require their own `connect.sid`, not substack.com's different `substack.sid` session (which the custom domain rejects with 403). For `*.substack.com` publications, use `connect.sid` on that host or `substack.sid` on `.substack.com`. Then run `substack-mcp doctor --check-auth` to verify access.
 
+A 403 (`auth_reason` of `forbidden` or `forbidden_non_json`) on one tool while others work is usually not an expired token; see [Authentication reasons](docs/errors.md#authentication-reasons).
+
 ## Custom domains & Cloudflare
 
 This section covers authenticated creator API calls. Anonymous public reading

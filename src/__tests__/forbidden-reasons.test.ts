@@ -66,6 +66,8 @@ describe("refused Notes while drafts work (#221)", () => {
     { name: "HTML labelled as JSON", reply: { status: 403, type: "application/json", body: "<html>private-detail</html>" }, reason: "forbidden" },
     { name: "JSON labelled as text", reply: { status: 403, type: "text/plain", body: '{"error":"private-detail"}' }, reason: "forbidden_non_json" },
     { name: "a problem+json 403", reply: { status: 403, type: "Application/Problem+JSON; charset=utf-8", body: '{"title":"private-detail"}' }, reason: "forbidden" },
+    { name: "a 403 with two suffixes", reply: { status: 403, type: "application/vnd.example+hal+json", body: '{"title":"private-detail"}' }, reason: "forbidden" },
+    { name: "a +json sign-in request", reply: { status: 403, type: "application/problem+json", body: '{"type":"reauthentication_required","detail":"private-detail"}' }, reason: "reauthentication_required" },
     { name: "a JSONP 403", reply: { status: 403, type: "application/jsonp", body: "private-detail" }, reason: "forbidden_non_json" },
     { name: "a text 403 with a JSON parameter", reply: { status: 403, type: "text/plain; note=application/json", body: "private-detail" }, reason: "forbidden_non_json" },
     { name: "a JSON 401", reply: { status: 401, type: "application/json", body: '{"error":"private-detail"}' }, reason: "invalid_or_expired" },

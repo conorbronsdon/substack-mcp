@@ -27,6 +27,8 @@ export class SyncFailure extends Error {
 const HINTS: Record<string, string> = {
   substack_reauthentication_required: "Substack wants a confirm-it's-you code for subscriber data; run substack-mcp login --subscriber-access.",
   substack_invalid_or_expired: "The Substack session is invalid or expired; run substack-mcp login.",
+  substack_forbidden: "Substack refused the request; run substack-mcp login if other signed-in calls fail too.",
+  substack_forbidden_non_json: "The request was refused with a non-JSON response, often a proxy such as Cloudflare; if other signed-in calls fail too, run substack-mcp login.",
   credentials_missing: "No matching stored Substack credentials; run substack-mcp login for this publication.",
   lock_held: "Another run holds the lock, or a crashed run left it; remove the .lock file only after confirming no run is active.",
   gmail_unreachable: "The Gmail CLI (gws_command) failed; check its authentication.",

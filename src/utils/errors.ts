@@ -13,12 +13,22 @@ export class SubstackAPIError extends Error {
   }
 }
 
-export type AuthenticationReason = "invalid_or_expired" | "reauthentication_required";
+/**
+ * These are this server's labels, not Substack's wording. Only a 401 says the session itself was rejected.
+ * A 403 is a refusal whose cause Substack does not state in a form we rely on, so it is split only by what
+ * the response shows: `forbidden` (JSON body) or `forbidden_non_json` (anything else, often an edge block).
+ */
+export type AuthenticationReason = "invalid_or_expired" | "reauthentication_required" | "forbidden" | "forbidden_non_json";
+const SESSION_CHECK = "If other signed-in calls also fail, the session may be expired or belong to a different host: get a fresh connect.sid from the publication's own domain (or substack.sid for *.substack.com). If they work, the session is probably fine and this action was refused.";
+const AUTHENTICATION_MESSAGES: Record<AuthenticationReason, string> = {
+  invalid_or_expired: "Session token is invalid or expired. Get a fresh token from browser DevTools > Application > Cookies > connect.sid (or substack.sid on substack.com)",
+  reauthentication_required: "Substack requires a recent sign-in for this action (reauthentication_required). The session still works for other reads; run substack-mcp login --subscriber-access and enter the code Substack sends.",
+  forbidden: `Substack refused this request (forbidden). ${SESSION_CHECK}`,
+  forbidden_non_json: `This request was refused with a response that is not JSON (forbidden_non_json), which often means a proxy such as Cloudflare blocked it before Substack handled it. ${SESSION_CHECK}`,
+};
 export class AuthenticationError extends SubstackAPIError {
-  constructor(endpoint: string, status = 401, public reason: AuthenticationReason = "invalid_or_expired") {
-    super(status, reason === "reauthentication_required"
-      ? "Substack requires a recent sign-in for this action (reauthentication_required). The session still works for other reads; run substack-mcp login --subscriber-access and enter the code Substack sends."
-      : "Session token is invalid or expired. Get a fresh token from browser DevTools > Application > Cookies > connect.sid (or substack.sid on substack.com)", endpoint);
+  constructor(endpoint: string, status = 401, public reason: AuthenticationReason = status === 403 ? "forbidden" : "invalid_or_expired") {
+    super(status, AUTHENTICATION_MESSAGES[reason], endpoint);
     this.name = "AuthenticationError";
   }
 }
@@ -108,10 +118,10 @@ export function isAbortError(err: unknown): boolean {
 /**
  * Maps an HTTP status code + error detail string to the appropriate typed
  * error. 401/403 route to AuthenticationError with `detail` intentionally
- * discarded — AuthenticationError's constructor keeps static guidance so its
- * message stays the exact hardcoded cookie-refresh guidance the existing
- * tests assert on verbatim; threading `detail` through would either change
- * that message or require duplicating it. Falls back to the base
+ * discarded: AuthenticationError carries static guidance per reason, so no
+ * upstream text reaches the message. The request layer classifies 403s from
+ * response headers itself; here a 403 without that context is `forbidden`.
+ * Falls back to the base
  * `SubstackAPIError` for status codes outside the mapped classes.
  */
 export function mapHttpStatusToError(status: number, detail: string, endpoint: string, retryAfter?: string, bodyIssue?: ResponseBodyIssue): SubstackAPIError {

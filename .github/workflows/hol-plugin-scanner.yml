@@ -22,7 +22,7 @@ jobs:
         with:
           persist-credentials: false
       # This action revision installs the attested plugin-scanner 3.62.0 wheel.
-      - uses: hashgraph-online/ai-plugin-scanner-action@5dcda50129c310b1c3c6865e57c1904e45d5cd14 # v1.2.827
+      - uses: hashgraph-online/ai-plugin-scanner-action@13283b4a4ad4b645560639cf6648f3cf3014ca61 # v1.2.829
         with:
           # Verify deliberately safety-skips command-based MCP servers; test:package covers runtime execution.
           mode: scan

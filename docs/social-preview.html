@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Social preview</title>
+<!-- Panel text is from docs/workflow-demo.json, frames 1, 4, 6 and 7. -->
+<!-- Render with card.py from https://github.com/conorbronsdon/agent-skills/tree/main/social-preview -->
+<style>
+:root{--bg:#101216;--ink:#f5f4ef;--muted:#a9adb8;--panel:#1a1d24;--accent:#5cc8ff;--bad:#ff7a66;--good:#6fdc9a;
+  --sans:Inter,"Segoe UI","Helvetica Neue",Arial,sans-serif;--mono:"JetBrains Mono",Consolas,Menlo,"DejaVu Sans Mono",monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1280px;height:640px;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);display:grid;grid-template-columns:530px 1fr;gap:50px;padding:64px}
+.copy{display:flex;flex-direction:column}
+h1{font:700 60px/1.05 var(--mono);letter-spacing:-2px;white-space:nowrap}
+.headline{font-size:42px;line-height:1.2;font-weight:600;margin-top:30px}
+.support{font-size:25px;line-height:1.4;color:var(--muted);margin-top:22px}
+.foot{margin-top:auto;font-size:21px;color:var(--muted)}
+.panel{align-self:center;background:var(--panel);border-top:6px solid var(--accent);border-radius:4px;padding:30px 32px}
+.steps{align-self:center;position:relative;padding-left:44px}
+.steps:before{content:"";position:absolute;left:14px;top:18px;bottom:62px;width:3px;background:#34506180}
+.step{position:relative;padding-bottom:36px}.step:last-child{padding-bottom:0}
+.step:before{content:"";position:absolute;left:-44px;top:7px;width:23px;height:23px;border-radius:50%;background:var(--bg);border:4px solid var(--accent)}
+.step:last-child:before{background:var(--accent)}
+.step b{display:block;font:700 31px/1.2 var(--mono);color:var(--accent)}.step span{display:block;font-size:25px;line-height:1.35;margin-top:7px}
+</style></head><body>
+<div class="copy">
+  <h1>substack-mcp</h1>
+  <p class="headline">Your agent drafts the newsletter. You publish it.</p>
+  <p class="support">MCP server for Substack. Long-form posts stay drafts. Notes publish immediately.</p>
+  <p class="foot">Conor Bronsdon &middot; Chain of Thought</p>
+</div>
+<div class="steps"><div class="step"><b>create_draft</b><span>Long-form post remains unpublished.</span></div><div class="step"><b>plan_draft_update</b><span>Planning writes nothing.</span></div><div class="step"><b>update_draft</b><span>Readback matches the requested body.</span></div><div class="step"><b>preflight_draft</b><span>Only the human publishes the long-form post.</span></div></div>
+</body></html>

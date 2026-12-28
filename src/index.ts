@@ -3,7 +3,8 @@
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { SubstackClient } from "./api/client.js";
-import { createServer, extraPublicReadOrigins, type PublicationConfig } from "./server.js";
+import { createServer, type PublicationConfig } from "./server.js";
+import { extraPublicReadOrigins } from "./api/public-reader-config.js";
 import { fetchRemoteImage } from "./utils/remote-image.js";
 import { validateCredentials } from "./auth/validate-credentials.js";
 import { resolveSelectedPublications } from "./auth/resolve-publications.js";

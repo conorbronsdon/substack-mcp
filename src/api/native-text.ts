@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const literal = z.string().min(1).max(512).refine(value => !/[\u0000-\u001f\u007f\p{Cs}]/u.test(value));
+export const literal = z.string().min(1).max(512).refine(value => !/[\u0000-\u001f\u007f\p{Cs}]/u.test(value));
 export const textEdits = z.array(z.object({ find: literal, replace: literal }).strict()).min(1).max(16)
   .describe("Literal, unique replacements within individual paragraph or heading text runs. No Markdown, overlap, deletion, body or allow_unsupported=true.");
 export const editPreviews = z.array(z.object({
@@ -9,7 +9,7 @@ export const editPreviews = z.array(z.object({
 })).max(16);
 
 const containers = new Set(["blockquote", "bullet_list", "ordered_list", "list_item"]);
-type Run = { text: string; path: number[]; node: Record<string, unknown>; editable: boolean };
+export type TextRun = { text: string; path: number[]; node: Record<string, unknown>; siblings: unknown[]; editable: boolean };
 type Match = { start: number; end: number; replacement: string };
 function object(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
@@ -32,31 +32,39 @@ export function previewContext(text: string, start: number, end: number) {
   return { left_context: text.slice(from, start), right_context: text.slice(end, to) };
 }
 
-/** Keep opaque nodes intact, even attributes containing numbers beyond JS precision.
- * Reject ambiguous JSON tokens instead of reserializing a whole document. */
-export function editNativeText(body: string | null, edits: z.output<typeof textEdits>, limit: number) {
-  if (!body) return;
+/** Every text node in document order, marked editable when it sits in an ordinary paragraph or heading. */
+export function nativeTextRuns(body: string): { doc: Record<string, unknown>; runs: TextRun[]; nodes: number } | undefined {
   const doc: unknown = JSON.parse(body);
   if (!object(doc) || doc.type !== "doc" || !Array.isArray(doc.content)) return;
-  const runs: Run[] = [];
+  const runs: TextRun[] = [];
   let nodes = 0;
-  function visit(node: unknown, path: number[], allowed: boolean, parent: string) {
+  function visit(node: unknown, path: number[], allowed: boolean, parent: string, siblings: unknown[]) {
     if (++nodes > 10_000 || path.length > 100 || !object(node) || typeof node.type !== "string") {
       throw new Error("Invalid or oversized draft structure");
     }
     if (node.type === "text") {
       if (typeof node.text !== "string" || node.content !== undefined) throw new Error("Invalid text node");
-      runs.push({ node, text: node.text, path, editable: allowed && ["paragraph", "heading"].includes(parent) });
+      runs.push({ node, text: node.text, path, siblings, editable: allowed && ["paragraph", "heading"].includes(parent) });
     }
     if (node.content !== undefined) {
       if (!Array.isArray(node.content)) throw new Error("Invalid content");
       const descend = allowed && !["paragraph", "heading"].includes(parent) && (path.length === 0 || containers.has(node.type) || ["paragraph", "heading"].includes(node.type));
-      const parentType = node.type;
-      node.content.forEach((child, i) => visit(child, [...path, i], descend, parentType));
+      const parentType = node.type, children: unknown[] = node.content;
+      children.forEach((child, i) => visit(child, [...path, i], descend, parentType, children));
     }
   }
-  visit(doc, [], true, "");
-  const matches = new Map<Run, Match[]>();
+  visit(doc, [], true, "", []);
+  return { doc, runs, nodes };
+}
+
+/** Keep opaque nodes intact, even attributes containing numbers beyond JS precision.
+ * Reject ambiguous JSON tokens instead of reserializing a whole document. */
+export function editNativeText(body: string | null, edits: z.output<typeof textEdits>, limit: number) {
+  if (!body) return;
+  const parsed = nativeTextRuns(body);
+  if (!parsed) return;
+  const { doc, runs } = parsed;
+  const matches = new Map<TextRun, Match[]>();
   const previews: z.output<typeof editPreviews> = [];
   for (const { find, replace } of edits) {
     let found = false;

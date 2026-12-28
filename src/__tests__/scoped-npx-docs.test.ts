@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 // The unscoped `substack-mcp` name on npm is a different project, so user-facing
 // text must run this package as `npx @conorbronsdon/substack-mcp`.
-const unscoped = /\b(?:npx|npm exec|pnpm dlx|yarn dlx|bunx)(?:\s+(?:--?[\w-]+=\S+|--?[\w-]+))*\s+(?:--package[= ])?substack-mcp(?![\w.])/;
+const unscoped = /\b(?:npx|npm exec|pnpm dlx|yarn dlx|bunx)(?:\s+(?:(?!--package=)--?[\w-]+=\S+|--?[\w-]+))*\s+(?:--package[= ])?substack-mcp(?![\w.])/;
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const read = (path: string) => readFileSync(`${root}/${path}`, "utf8");
@@ -20,10 +20,10 @@ describe("npx commands in user-facing text", () => {
   it("matches only the unscoped package name", () => {
     for (const text of [
       "npx substack-mcp login", "npx -y substack-mcp", "npx --yes substack-mcp@latest", "npm exec substack-mcp",
-      "npx substack-mcp-login", "npx -p substack-mcp substack-mcp-login", "`npx substack-mcp`",
+      "npx substack-mcp-login", "npx -p substack-mcp substack-mcp-login", "npx --package=substack-mcp -- substack-mcp login", "`npx substack-mcp`",
     ]) expect(text).toMatch(unscoped);
     for (const text of [
-      "npx @conorbronsdon/substack-mcp login", "npx -y @conorbronsdon/substack-mcp",
+      "npx @conorbronsdon/substack-mcp login", "npx -y @conorbronsdon/substack-mcp", "npx --package=@conorbronsdon/substack-mcp substack-mcp login",
       "npx playwright install chromium", "substack-mcp login", "npm install @conorbronsdon/substack-mcp playwright",
     ]) expect(text).not.toMatch(unscoped);
   });

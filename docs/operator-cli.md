@@ -14,7 +14,7 @@ prefix each command with `npx @conorbronsdon/substack-mcp`, for example
 `npx @conorbronsdon/substack-mcp status --json`. Use the scoped name: the
 unscoped `substack-mcp` package on npm is a different project, and
 `npx substack-mcp` downloads and runs it when this package is not installed in
-the current directory.
+the current directory, a parent directory or globally.
 
 ## Preview a Note offline
 

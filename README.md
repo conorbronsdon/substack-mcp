@@ -39,13 +39,13 @@ For 1.0 setup coverage and account eligibility, see [compatibility](docs/compati
    ```bash
    npm install @conorbronsdon/substack-mcp playwright
    npx playwright install chromium
-   npx substack-mcp login https://yourblog.substack.com --user-id 12345
+   npx @conorbronsdon/substack-mcp login https://yourblog.substack.com --user-id 12345
    ```
 
    Use your own account's user ID ([how to find it](#find-your-account-user-id)). The session is saved only after a bounded
    authenticated read succeeds. To paste credentials instead, see
    [Option B](#option-b--get-your-credentials-manually).
-2. **Verify a read.** `npx substack-mcp doctor --json --check-auth` makes one
+2. **Verify a read.** `npx @conorbronsdon/substack-mcp doctor --json --check-auth` makes one
    bounded read per publication. It confirms read access, not your user ID or
    write permission.
 3. **Connect your MCP client.** Add the server to
@@ -96,7 +96,7 @@ directory, then sign in:
 ```bash
 npm install @conorbronsdon/substack-mcp playwright
 npx playwright install chromium
-npx substack-mcp login https://yourblog.substack.com --user-id 12345
+npx @conorbronsdon/substack-mcp login https://yourblog.substack.com --user-id 12345
 ```
 
 `substack-mcp-login` remains a supported alias. Missing publication URL and user
@@ -111,7 +111,7 @@ To derive your ID from the selected publication's authenticated session instead
 of entering it manually, use:
 
 ```bash
-npx substack-mcp login https://yourblog.substack.com --verify-identity --profile work
+npx @conorbronsdon/substack-mcp login https://yourblog.substack.com --verify-identity --profile work
 ```
 
 `--verify-identity` reads the publication-host `/api/v1/user/profile/self` with
@@ -166,13 +166,13 @@ unlock first, and refuse overwrites when an entry is found.
 #### Named profiles and migration
 
 ```bash
-npx substack-mcp login https://yourblog.substack.com --user-id 12345 --profile work
-npx substack-mcp profiles list
+npx @conorbronsdon/substack-mcp login https://yourblog.substack.com --user-id 12345 --profile work
+npx @conorbronsdon/substack-mcp profiles list
 # Copy an existing legacy session without changing its file:
-npx substack-mcp profiles migrate --name personal
+npx @conorbronsdon/substack-mcp profiles migrate --name personal
 # Copy a file session or named file profile into the keychain; source remains:
-npx substack-mcp profiles migrate --to keychain
-npx substack-mcp profiles migrate --to keychain --name work
+npx @conorbronsdon/substack-mcp profiles migrate --to keychain
+npx @conorbronsdon/substack-mcp profiles migrate --to keychain --name work
 ```
 
 Keys start with a lowercase ASCII letter and contain only lowercase letters,

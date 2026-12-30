@@ -24,7 +24,7 @@ body:
     id: reproduction
     attributes:
       label: Reproduction, expected result, actual result
-      description: Include redacted inputs and errors. Use fictional publication and subscriber data.
+      description: Include redacted inputs and errors. For a 401 or 403, include `auth_reason` and `edge_signal` from the error. Use fictional publication and subscriber data.
     validations:
       required: true
   - type: checkboxes

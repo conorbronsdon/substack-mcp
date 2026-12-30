@@ -205,6 +205,12 @@ describe("subscriber tools over MCP", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("keeps the edge signal of a blocked membership lookup", async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => new Response("error code: 1020", { status: 403, headers: { "content-type": "text/plain" } }));
+    const { body } = await callAdd(fetchMock, { email, consent_confirmed: true, dry_run: false, consent_evidence: evidence });
+    expect(body).toMatchObject({ code: "lookup_failed", auth_reason: "forbidden_non_json", edge_signal: "cloudflare_1020", write_attempts: 0 });
+  });
+
   it("reports a failed pre-write membership lookup as no write attempt, keeping the auth reason", async () => {
     const fetchMock = vi.fn().mockImplementation(async () => new Response(JSON.stringify({ error: "For your security, please sign out and sign back in to do this.", type: "reauthentication_required" }),
       { status: 403, headers: { "content-type": "application/json" } }));

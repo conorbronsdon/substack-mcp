@@ -77,6 +77,12 @@ describe("shareable compatibility reports", () => {
     expect(f.result()).toMatchObject({ code: "authenticated_read_failed", authentication: { status: category } });
     expect(f.fetch).toHaveBeenCalledOnce(); expect(f.io.out.mock.calls[0][0]).not.toMatch(/example-private|example-leak/);
   });
+  it("includes only the refusal labels for a blocked read", async () => {
+    const f = fixture(); f.fetch.mockImplementation(async () => new Response("error code: 1020 example-private-body", { status: 403, headers: { "content-type": "text/plain" } }));
+    expect(await runCompatibility(["report", "--check-auth"], f)).toBe(1);
+    expect(f.result().authentication).toEqual({ status: "unauthorized_or_blocked", user_identity: "not_verified", write_permissions: "not_checked", auth_reason: "forbidden_non_json", edge_signal: "cloudflare_1020" });
+    expect(f.io.out.mock.calls[0][0]).not.toContain("example-private-body");
+  });
   it.each([{ posts: null }, { private: "example-private-value" }])("does not claim success on unexpected authenticated response: %j", async response => {
     const f = fixture(); f.fetch.mockImplementation(async () => Response.json(response));
     expect(await runCompatibility(["report", "--check-auth"], f)).toBe(1);

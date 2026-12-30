@@ -26,6 +26,10 @@ private draft change.
    prove rendering, account identity, write permission or publication readiness.
    Export retains original serialized source and reports conversion losses.
 
+If a write tool named here is not available, the server's owner may have limited it
+with SUBSTACK_ACCESS. Say so and stop there: do not reach the same change through
+the CLI, another server or a direct request.
+
 Notes publish immediately and uploaded images become publicly fetchable assets.
 Only call those tools when the user has authorized that public action and the
 specific content. Subscriber additions require the recorded explicit newsletter

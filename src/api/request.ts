@@ -1,9 +1,9 @@
-import { AuthenticationError, extractErrorDetail, isAbortError, isReauthenticationDetail, mapHttpStatusToError, ResponseError, SubstackAPIError, TimeoutError, type ResponseBodyIssue } from "../utils/errors.js";
+import { AuthenticationError, cloudflareErrorCode, extractErrorDetail, isAbortError, isReauthenticationDetail, mapHttpStatusToError, ResponseError, SubstackAPIError, TimeoutError, type EdgeSignal, type ResponseBodyIssue } from "../utils/errors.js";
 
 export const MAX_JSON_BYTES = 10 * 1024 * 1024;
 export const MAX_HTML_BYTES = 2 * 1024 * 1024;
 export const MAX_ERROR_BYTES = 64 * 1024;
-const REAUTH_PROBE_BYTES = 4 * 1024, REAUTH_PROBE_MS = 2000;
+const REAUTH_PROBE_BYTES = 4 * 1024, REFUSAL_PROBE_MS = 2000;
 
 /** Race operations against cancellation, including body reads and custom fetches. */
 async function abortable<T>(operation: Promise<T>, signal: AbortSignal): Promise<T> {
@@ -108,26 +108,38 @@ async function request(url: string, options: RequestInit, timeoutMs: number, for
       break;
     }
     if ([401, 403, 429].includes(response.status)) {
-      // A JSON 403 body is read (4 KB, at most 2 s) only to recognise Substack's reauthentication
-      // response; its text is never surfaced. Every other auth/rate-limit body is discarded unread,
-      // so a stalled body cannot hold an auth failure open.
+      // A 403 body is read for at most 2 s, only to classify it; its text is never surfaced. JSON (4 KB)
+      // is checked for Substack's reauthentication response, anything else (64 KB) for a Cloudflare
+      // error code. 401 and 429 bodies are discarded unread. A stalled body cannot hold a failure open.
       let reauthentication = false;
+      let edgeSignal: EdgeSignal | undefined;
       // Media type only, so a parameter that mentions JSON does not count; +json types do.
       const json = /^application\/(?:[\w!#$%&'*+.^`|~-]+\+)?json$/i.test((response.headers.get("content-type") ?? "").split(";")[0].trim());
-      if (response.status === 403 && json) {
+      const challenged = response.headers.get("cf-mitigated") === "challenge";
+      if (response.status === 403 && !json) edgeSignal = challenged ? "cloudflare_challenge" : "none_detected";
+      if (response.status === 403 && (json || !challenged)) {
         // The timer signal covers a stalled read; the explicit deadline covers reads that stay ready.
-        const probe = AbortSignal.any([signal, AbortSignal.timeout(REAUTH_PROBE_MS)]);
-        try { reauthentication = isReauthenticationDetail(await readBounded(response, REAUTH_PROBE_BYTES, probe, url, Math.min(expiresAt, performance.now() + REAUTH_PROBE_MS))); }
+        const probe = AbortSignal.any([signal, AbortSignal.timeout(REFUSAL_PROBE_MS)]);
+        try {
+          const body = await readBounded(response, json ? REAUTH_PROBE_BYTES : MAX_ERROR_BYTES, probe, url, Math.min(expiresAt, performance.now() + REFUSAL_PROBE_MS));
+          if (json) reauthentication = isReauthenticationDetail(body);
+          else edgeSignal = cloudflareErrorCode(body) ?? "none_detected";
+        }
         catch {
           discard(response);
-          signal.throwIfAborted();
-          // The request's own deadline passing is a timeout, not an expired session.
-          if (performance.now() >= expiresAt) throw new TimeoutError(url, timeoutMs);
+          if (callerCancelled()) signal.throwIfAborted();
+          // At the request's own deadline a JSON 403 could still be a sign-in request, so it stays a timeout.
+          // Any other 403 is already a known refusal; a timeout would wrongly say a write may have occurred.
+          if (json) {
+            signal.throwIfAborted();
+            if (performance.now() >= expiresAt) throw new TimeoutError(url, timeoutMs);
+          }
         }
       } else discard(response);
       if (response.status === 403) {
         const refused = new AuthenticationError(url, 403, reauthentication ? "reauthentication_required" : json ? "forbidden" : "forbidden_non_json");
         refused.retryAfter = retryAfter(response);
+        refused.edgeSignal = edgeSignal;
         throw refused;
       }
       throw mapHttpStatusToError(response.status, "Too many requests", url, retryAfter(response));

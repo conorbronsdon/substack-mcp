@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { createServer } from 'node:net';
 import { mkdtempSync, readFileSync, rmSync, existsSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -58,6 +59,9 @@ try {
   const cli = resolve(installed, installedPkg.bin['substack-mcp']);
   assert.match(execFileSync(process.execPath, [cli, '--help'], { env, encoding: 'utf8', timeout: 10_000 }), /Usage: substack-mcp/);
   assert.match(execFileSync(process.execPath, [cli, 'export', '--help'], { env, encoding: 'utf8', timeout: 10_000 }), /source\.json/);
+  // A mistyped access level must stop startup, not fall back to full access.
+  assert.throws(() => execFileSync(process.execPath, [cli], { env: { ...env, SUBSTACK_ACCESS: 'readonly' }, encoding: 'utf8', timeout: 10_000, stdio: 'pipe' }),
+    error => error.status === 1 && /SUBSTACK_ACCESS must be one of/.test(error.stderr));
   assert.throws(() => execFileSync(process.execPath, [cli, 'export', '-1'], { env, encoding: 'utf8', timeout: 10_000, stdio: 'pipe' }), error => error.status === 2);
   const localPost = join(scratch, 'local post.md');
   writeFileSync(localPost, 'Private opening.\n\n[TODO]');
@@ -245,6 +249,39 @@ try {
   }
   assert.equal((await client.listPrompts()).prompts.length, 4);
   await client.close();
+  // SUBSTACK_ACCESS must reach the running server on both transports, not only createServer().
+  const { StreamableHTTPClientTransport } = await import(pathToFileURL(requireInstalled.resolve('@modelcontextprotocol/sdk/client/streamableHttp.js')).href);
+  const drafting = ['create_draft', 'update_draft', 'update_draft_tags', 'upload_image'];
+  const reads = tools.filter(tool => tool.annotations.readOnlyHint).map(tool => tool.name);
+  for (const [level, expected] of [['read', reads], ['drafts', [...reads, ...drafting]]]) {
+    const check = async (label, over) => {
+      const limited = new Client({ name: 'access-smoke', version: '1.0.0' });
+      try {
+        await limited.connect(over, { timeout: 10_000 });
+        assert.deepEqual((await limited.listTools({}, { timeout: 10_000 })).tools.map(tool => tool.name).sort(), [...expected].sort(), `SUBSTACK_ACCESS=${level} over ${label}`);
+        const note = await limited.callTool({ name: 'create_note', arguments: { body: 'Example' } }).catch(() => ({ isError: true }));
+        assert.equal(note.isError, true, `create_note at ${level} over ${label}`);
+      } finally { await limited.close(); }
+    };
+    const levelEnv = { ...doctorEnv, SUBSTACK_ACCESS: level };
+    transport = new StdioClientTransport({ command: process.execPath, args: [cli], env: levelEnv, stderr: 'pipe' });
+    await check('stdio', transport);
+    const port = await new Promise((done, fail) => {
+      const probe = createServer().once('error', fail).listen(0, '127.0.0.1', () => { const { port } = probe.address(); probe.close(() => done(port)); });
+    });
+    const http = spawn(process.execPath, [cli], { stdio: 'ignore',
+      env: { ...levelEnv, MCP_TRANSPORT: 'http', MCP_HTTP_HOST: '127.0.0.1', MCP_HTTP_PORT: String(port) } });
+    try {
+      const until = Date.now() + 10_000;
+      while (!await fetch(`http://127.0.0.1:${port}/health`).then(r => r.ok, () => false)) {
+        assert.ok(Date.now() < until && http.exitCode === null, 'HTTP server did not start');
+        await new Promise(done => setTimeout(done, 50));
+      }
+      await check('HTTP', new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${port}/mcp`)));
+    } finally {
+      if (http.exitCode === null) { const exited = new Promise(done => http.once('exit', done)); http.kill(); await exited; }
+    }
+  }
   const profile = join(scratch, 'voice.newsletter.md');
   writeFileSync(profile, '# Voice profile: Example');
   const voiceConfig = JSON.parse(execFileSync(process.execPath, [cli, 'voice', 'config', profile],

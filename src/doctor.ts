@@ -1,8 +1,10 @@
 import packageMetadata from "../package.json" with { type: "json" };
 import { resolvePublications, resolveSelectedPublications } from "./auth/resolve-publications.js";
 import { createKeychain, credentialStore } from "./auth/keychain.js";
-import { AuthenticationError, RateLimitError, ResponseError, SubstackAPIError, TimeoutError } from "./utils/errors.js";
+import { AuthenticationError, RateLimitError, refusalLabels, ResponseError, SubstackAPIError, TimeoutError } from "./utils/errors.js";
 import { requestJson } from "./api/request.js";
+import { DEFAULT_BROWSER_USER_AGENT } from "./api/browser-user-agent.js";
+import { resolveAccessLevel, type AccessLevel } from "./access.js";
 import { publicationOrigin, validateCredentials } from "./auth/validate-credentials.js";
 
 export async function doctor(checkAuth = false, resolve: () => ReturnType<typeof resolvePublications> | Promise<ReturnType<typeof resolvePublications>> = resolveSelectedPublications,
@@ -29,14 +31,17 @@ export async function doctor(checkAuth = false, resolve: () => ReturnType<typeof
     } catch { /* Report static codes, never supplied credential values. */ }
     const valid = validated !== null && p.missing.length === 0;
     let authentication = "not_checked";
+    let refusal: ReturnType<typeof refusalLabels> = {};
     if (checkAuth && valid && validated) {
       try {
         const body = await requestJson<unknown>(`${origin}/api/v1/post_management/drafts?offset=0&limit=1&order_by=draft_updated_at&order_direction=desc`, {
-          headers: { Cookie: validated.cookie, Accept: "application/json",
-            "User-Agent": "Mozilla/5.0", Referer: `${origin}/publish/home` },
+          // Same browser signature as the server's client, or a block on one would not show up in the other.
+          headers: { Cookie: validated.cookie, Accept: "application/json, text/plain, */*",
+            "User-Agent": process.env.SUBSTACK_USER_AGENT || DEFAULT_BROWSER_USER_AGENT, Referer: `${origin}/publish/home` },
         }, 5000, 1024 * 1024);
         authentication = body && typeof body === "object" && "posts" in body && Array.isArray(body.posts) ? "authenticated_read_succeeded" : "unexpected_response";
       } catch (error) {
+        if (error instanceof AuthenticationError) refusal = refusalLabels(error.reason, error.edgeSignal);
         authentication = error instanceof AuthenticationError ? "unauthorized_or_blocked"
           : error instanceof RateLimitError ? "rate_limited"
           : error instanceof TimeoutError ? "timeout"
@@ -46,12 +51,18 @@ export async function doctor(checkAuth = false, resolve: () => ReturnType<typeof
       }
     }
     reports.push({ publication: p.key, origin, credential_source: p.source,
-      configuration: valid ? "valid" : "invalid", missing: p.missing, authentication,
+      configuration: valid ? "valid" : "invalid", missing: p.missing, authentication, ...refusal,
       user_identity: "not_verified" });
   }
   return { ...storeMetadata, ok: keychainCli !== "unavailable" && reports.every(p => p.configuration === "valid" && (!checkAuth || p.authentication === "authenticated_read_succeeded")),
     mode: checkAuth ? "authenticated_read" : "configuration_only", publications: reports,
     guidance: "Use an HTTPS publication origin and a positive numeric user ID. For expired sessions run substack-mcp login; use --profile for a named session. Authenticated reads do not verify the configured user ID or write permissions." };
+}
+
+/** For doctor and status: the server refuses to start on a bad SUBSTACK_ACCESS, so neither may report ok. */
+export function withAccess<T extends { ok: boolean; guidance: string }>(result: T): T & { access: AccessLevel | "invalid" } {
+  try { return { ...result, access: resolveAccessLevel(process.env.SUBSTACK_ACCESS) }; }
+  catch (error) { return { ...result, ok: false, access: "invalid", guidance: `${(error as Error).message} ${result.guidance}` }; }
 }
 
 export async function runDoctor(args: string[]) {
@@ -60,7 +71,7 @@ export async function runDoctor(args: string[]) {
     process.exitCode = 2;
     return;
   }
-  const result = await doctor(args.includes("--check-auth"));
+  const result = withAccess(await doctor(args.includes("--check-auth")));
   console.log(args.includes("--json") ? JSON.stringify(result) : JSON.stringify(result, null, 2));
   process.exitCode = result.ok ? 0 : 1;
 }

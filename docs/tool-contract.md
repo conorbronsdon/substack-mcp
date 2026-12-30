@@ -22,7 +22,8 @@ private upstream values. Thrown handler errors also produce bounded, static
 guidance; HTTP status/source and validated Retry-After are retained without
 upstream messages or private endpoint details. For `create_draft`, `create_note`
 and `create_note_with_link`, typed Markdown conversion failures return `code: "markdown_conversion_failed"` and `write_attempts: 0`, indicating
-that no write was attempted. Other write failures require reconciliation.
+that no write was attempted. A 401 or 403 (`auth_reason` is present) means the
+refused request was not applied. Other write failures require reconciliation.
 Malformed legacy array rows now fail validation; preserving the array shape does
 not promise to pass through malformed upstream data. Error responses do not masquerade as schema-conforming
 success. A result-validation failure after a write does not undo it: reconcile
@@ -68,6 +69,12 @@ nonnegative integers and comment limits are 1–100. Published/draft/scheduled l
 limits retain the documented clamp to 50 for larger positive safe integers.
 The 0.9 draft-update receipt requirement remains; see `draft-changes.md` for
 migration from 0.8. Bare server startup and text-only clients remain supported.
+
+## Access levels
+
+`SUBSTACK_ACCESS` chooses which tools are registered; it never changes a tool's
+schema or behavior. The catalog described here is the default, `full`. See
+[access levels](../README.md#access-levels).
 
 ## Tool annotations
 

@@ -4,6 +4,7 @@ import { insertNativeBlocks, blockInserts, blockInsertPreviews } from "./native-
 import { insertNativeMentions, mentionInserts, mentionPreviews } from "./native-mentions.js";
 import { postSlug, resolvedNodes, type MentionNode, type NativeResolver, type PostEmbedNode } from "./native-resolved.js";
 import { PublicReadError } from "./public-reader.js";
+import { AuthenticationError } from "../utils/errors.js";
 import { z } from "zod";
 import { publicationOrigin } from "../auth/validate-credentials.js";
 import { convertMarkdown, MAX_MARKDOWN_CHARS, type UnsupportedMarkdownNode } from "../utils/markdown-to-prosemirror.js";
@@ -389,18 +390,20 @@ export async function applyDraftUpdate(client: DraftChangeClient, input: DraftAp
   if (!changed.length) return draftApplyOutput.parse({ ...base, status: "verified", request_status: "not_attempted", write_attempts: 0,
     code: "no_changes", mismatched_fields: [], message: "The reviewed fields already match. No PUT was sent." });
   let requestStatus: "accepted" | "unknown" = "unknown";
+  let refused: AuthenticationError | undefined;
   try {
     const reply = await client.writeDraft(target.draftId, normalized.payload);
     if (reply && typeof reply === "object" && !Array.isArray(reply) &&
       "id" in reply && reply.id === target.draftId && !("error" in reply) && !("errors" in reply) &&
       (!("publication_id" in reply) || reply.publication_id === publicationId)) requestStatus = "accepted";
   }
-  catch { /* A timeout, malformed reply or rejection never triggers another PUT. */ }
+  catch (error) { if (error instanceof AuthenticationError) refused = error; /* A timeout, malformed reply or rejection never triggers another PUT. */ }
   const finish = (status: DraftChangeResult["status"], code: DraftChangeResult["code"], message: string, mismatched: EditableField[] = []) =>
     draftApplyOutput.parse({ ...base, status, request_status: requestStatus, write_attempts: 1, code, mismatched_fields: mismatched, message });
+  const refusal = refused && `Substack refused the update (HTTP ${refused.statusCode}, ${refused.reason}${refused.edgeSignal ? `, ${refused.edgeSignal}` : ""}), so it was not applied. ${refused.guidance}`;
   let raw: unknown;
   try { raw = await client.getDraft(target.draftId); }
-  catch { return finish("unverified", "readback_unavailable", "The write was attempted once, but readback failed. Its final state is unverified. Inspect Substack before any further write; no retry was attempted."); }
+  catch { return finish("unverified", "readback_unavailable", refusal ? `${refusal} The draft could not be read back either. No retry was attempted.` : "The write was attempted once, but readback failed. Its final state is unverified. Inspect Substack before any further write; no retry was attempted."); }
   let after: Snapshot;
   try { after = parseSnapshot(raw, target.draftId, publicationId); }
   catch { return finish("unverified", "readback_unverifiable", "The write was attempted once, but the readback identity or fields could not be verified. Inspect Substack before any further write; no retry was attempted."); }
@@ -409,7 +412,9 @@ export async function applyDraftUpdate(client: DraftChangeClient, input: DraftAp
   const absent = normalized.fields.filter(key => after[editable[key]] === undefined);
   if (absent.length) return finish("unverified", "readback_unverifiable", "Requested fields were missing or malformed on readback. Inspect Substack before any further write.", absent);
   const mismatched = normalized.fields.filter(key => observed(after, key) !== proposed(normalized, key));
-  if (mismatched.length) return finish("conflict", "readback_mismatch", "Readback differs from the proposed fields; the cause is not established. Inspect Substack; no corrective write or retry was attempted.", mismatched);
+  if (mismatched.length) return finish("conflict", "readback_mismatch", refusal
+    ? `${refusal} No retry was attempted.`
+    : "Readback differs from the proposed fields; the cause is not established. Inspect Substack; no corrective write or retry was attempted.", mismatched);
   return finish("verified", "readback_matches", requestStatus === "accepted"
     ? "The changed fields match the requested values in one readback. This does not establish an atomic update or prevent later changes."
     : "The requested fields match readback, but the write response was not confirmed. This verifies observed state, not which request produced it. No retry was attempted.");

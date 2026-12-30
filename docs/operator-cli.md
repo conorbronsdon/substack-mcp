@@ -70,7 +70,9 @@ Failed reads still print `code: "read_failed"` to stderr with exit 1, and add a
 `response_too_large`, `cancelled`, `output_limit`, `configuration`,
 `statistics_unavailable` (for `analytics_unavailable`; a new login will not help) or `unknown`.
 When the MCP boundary reported them, `upstream_code`, `status`, `status_source`
-and a validated `retry_after` are included. Upstream messages, response bodies
+and a validated `retry_after` are included. A 401 or 403 adds `auth_reason`, and
+a 403 that is not JSON adds `edge_signal`; see [authentication reasons](errors.md#authentication-reasons).
+Upstream messages, response bodies
 and exception text are never printed, and nothing is retried automatically.
 
 `drafts create` reads a UTF-8 Markdown file of at most 1 MiB, converts it with
@@ -83,7 +85,8 @@ only after reviewing them. Success data includes the draft `id` and
 `editor_url`. A configuration failure reports `write_not_attempted`. Any later
 failure reports `write_unverified` with a category, because the draft may
 exist: check `drafts list` or `posts search <title> --status drafts` before an
-explicit retry. `posts search` returns one bounded page with the continuation
+explicit retry. The exception is a failure with `auth_reason`: Substack refused
+the request, so no draft was created. `posts search` returns one bounded page with the continuation
 fields of `search_posts`, and `drafts preflight` runs the static checks of
 `preflight_draft`; neither approves publication. `drafts check <post.md>` runs
 the same static checks on a local Markdown file with no login, publication or
@@ -104,7 +107,7 @@ fetch the image, it is not added to your feed, and this CLI cannot delete it.
 A missing or unsupported file, a refused remote image or a configuration
 failure reports `upload_not_attempted` with `upload_attempts: 0`. Any later
 failure reports `upload_unverified` with a category, because the image may have
-been uploaded. Nothing is retried automatically.
+been uploaded, unless `auth_reason` shows that the upload was refused. Nothing is retried automatically.
 
 `status` reports installed version, Node/platform and the same offline
 configuration diagnostics as doctor. It never opens a browser or claims a
@@ -149,7 +152,8 @@ working session. Use `substack-mcp-login` to set up a first session.
 
 By default, `doctor` checks configuration without network requests. `--check-auth`
 adds one draft-list GET per valid publication, with a five-second request
-deadline and redirects disabled. Use an HTTPS publication origin (no path,
+deadline and redirects disabled. It sends the same headers as the server,
+including `SUBSTACK_USER_AGENT`. Use an HTTPS publication origin (no path,
 query, credentials, or custom port); a redirect or custom-domain block may
 require switching to the publication's canonical `name.substack.com` origin.
 All API requests reject redirects, including same-origin redirects, without
@@ -173,12 +177,18 @@ URL credentials or custom ports. It returns unavailable when its read fails.
 
 Doctor distinguishes `unexpected_html`, `malformed_json`, `response_too_large`,
 `redirect_rejected`, `timeout`, `rate_limited`, and `unauthorized_or_blocked`.
-HTTP 401/403/429 bodies are discarded without waiting; rate-limit errors retain
+For `unauthorized_or_blocked`, `auth_reason` and `edge_signal` say more; see
+[authentication reasons](errors.md#authentication-reasons). HTTP 401 and 429
+bodies are discarded without waiting, and a 403 body is read for at most two
+seconds to classify it; rate-limit errors retain
 valid delta-seconds or standard HTTP-date `Retry-After` guidance. Error details
 are capped at 500 characters (plus an ellipsis) and matching cookie values are
 redacted before truncation. Requests are never automatically retried. A failed
 or timed-out write may have succeeded upstream; reconcile its state before
 trying again.
+
+`doctor` and `status` also report `access`, the [access level](../README.md#access-levels)
+set by `SUBSTACK_ACCESS`. A value the server would refuse to start with is `invalid` and fails the check.
 
 Output includes publication key, origin, credential source, configuration and
 authentication status. It omits session tokens, user IDs and upstream error

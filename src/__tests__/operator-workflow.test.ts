@@ -155,6 +155,18 @@ describe("operator draft workflow commands", () => {
     expect(line).not.toContain("private-body-marker"); expect(line).not.toContain(credentials.sessionToken);
   });
 
+  it.each([[401, "substack-mcp login"], [403, "signing in again is unlikely to help"]])("says no draft was created when Substack answers %s", async (status, advice) => {
+    const fetch = vi.fn(async () => new Response("private-body-marker", { status })); vi.stubGlobal("fetch", fetch);
+    const output = io();
+    expect(await runOperator(["drafts", "create", file("refused.md", "Hello"), "--title", "T"], () => [credentials], output)).toBe(1);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const line = output.error.mock.calls[0][0] as string;
+    expect(JSON.parse(line)).toMatchObject({ code: "write_unverified", category: "authentication", status });
+    expect(JSON.parse(line).message).toContain("so no draft was created");
+    expect(JSON.parse(line).message).toContain(advice);
+    expect(line).not.toContain("may or may not"); expect(line).not.toContain("private-body-marker");
+  });
+
   it("reports create configuration failures as not attempted", async () => {
     const fetch = vi.fn(); vi.stubGlobal("fetch", fetch);
     const output = io();

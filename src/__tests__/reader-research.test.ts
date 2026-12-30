@@ -399,6 +399,17 @@ describe("reader failures", () => {
     } finally { await c.close(); }
   });
 
+  it("says a blocked read was blocked instead of blaming the reader session", async () => {
+    http(() => new Response("error code: 1010 private-upstream-body", { status: 403, headers: { "content-type": "text/plain" } }));
+    const c = await connected();
+    try {
+      const { body, text } = failure(await c.client.callTool({ name: "list_reader_inbox", arguments: {} }));
+      expect(body).toMatchObject({ code: "authentication", status: 403, auth_reason: "forbidden_non_json", edge_signal: "cloudflare_1010" });
+      expect(body.message).toContain("the reader session is probably fine");
+      expect(text).not.toContain("private-upstream-body");
+    } finally { await c.close(); }
+  });
+
   it("rejects redirects so the reader cookie cannot follow them", async () => {
     const fetcher = http(() => new Response(null, { status: 302, headers: { Location: "https://other.example/steal" } }));
     const c = await connected();

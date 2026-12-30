@@ -87,6 +87,16 @@ describe("operator images upload", () => {
     expect(line).not.toContain("private-body-marker"); expect(line).not.toContain(credentials.sessionToken);
   });
 
+  it("says nothing was uploaded when the upload is refused", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("private-body-marker", { status: 403 })));
+    const output = io();
+    expect(await runOperator(["images", "upload", png], () => [credentials], output)).toBe(1);
+    const line = output.error.mock.calls[0][0] as string;
+    expect(JSON.parse(line)).toMatchObject({ code: "upload_unverified", status: 403, auth_reason: "forbidden_non_json", edge_signal: "none_detected" });
+    expect(JSON.parse(line).message).toContain("nothing was uploaded");
+    expect(line).not.toContain("private-body-marker");
+  });
+
   it("rejects an upload response without a valid URL as unverified", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ url: "not a url" })));
     const output = io();

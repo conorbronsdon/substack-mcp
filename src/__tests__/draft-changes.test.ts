@@ -7,6 +7,7 @@ import {
 import { convertMarkdown } from "../utils/markdown-to-prosemirror.js";
 import { previewContext } from "../api/native-text.js";
 import type { DraftUpdatePayload } from "../api/types.js";
+import { AuthenticationError } from "../utils/errors.js";
 
 const originalBody = ' {"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Original paragraph"}]}]}\n';
 const hash = (value: string) => createHash("sha256").update(value, "utf8").digest("hex");
@@ -293,6 +294,31 @@ describe("single-attempt draft readback outcomes", () => {
     const result = await applyDraftUpdate(f.client, { ...input, receipt: plan.receipt }, "example");
     expect(result).toMatchObject({ status: "unverified", request_status: "accepted", code: "readback_unavailable", write_attempts: 1 });
     expect(JSON.stringify(result)).not.toContain("private-readback-error"); expect(f.client.writeDraft).toHaveBeenCalledTimes(1);
+  });
+  it("explains a refused update instead of calling the cause unknown", async () => {
+    const f = fixture(); const plan = await planDraftUpdate(f.client, input, "example");
+    const refused = new AuthenticationError("https://example.substack.com/private-path", 403, "forbidden_non_json"); refused.edgeSignal = "cloudflare_challenge";
+    f.client.writeDraft.mockRejectedValueOnce(refused);
+    const result = await applyDraftUpdate(f.client, { ...input, receipt: plan.receipt }, "example");
+    expect(result).toMatchObject({ status: "conflict", request_status: "unknown", code: "readback_mismatch", write_attempts: 1 });
+    expect(result.message).toContain("HTTP 403, forbidden_non_json, cloudflare_challenge");
+    expect(result.message).toContain("so it was not applied");
+    expect(result.message).not.toContain("private-path");
+    expect(f.client.writeDraft).toHaveBeenCalledTimes(1);
+  });
+  it("explains a refused update when readback fails too", async () => {
+    const f = fixture(); const plan = await planDraftUpdate(f.client, input, "example");
+    f.client.writeDraft.mockRejectedValueOnce(new AuthenticationError("/private-path", 401));
+    f.client.getDraft.mockResolvedValueOnce(structuredClone(f.state)).mockRejectedValueOnce(new AuthenticationError("/private-path", 401));
+    const result = await applyDraftUpdate(f.client, { ...input, receipt: plan.receipt }, "example");
+    expect(result).toMatchObject({ status: "unverified", request_status: "unknown", code: "readback_unavailable", write_attempts: 1 });
+    expect(result.message).toContain("HTTP 401, invalid_or_expired), so it was not applied");
+    expect(result.message).not.toContain("private-path");
+  });
+  it("still trusts readback over a refusal", async () => {
+    const f = fixture(); const plan = await planDraftUpdate(f.client, input, "example");
+    f.client.writeDraft.mockImplementationOnce(async (_id, payload) => { f.setState({ ...f.state, ...payload }); throw new AuthenticationError("/api", 403); });
+    expect(await applyDraftUpdate(f.client, { ...input, receipt: plan.receipt }, "example")).toMatchObject({ status: "verified", request_status: "unknown", code: "readback_matches" });
   });
   it("reports an unknown write and failed readback as unverified with exactly one write", async () => {
     const f = fixture(); const plan = await planDraftUpdate(f.client, input, "example");

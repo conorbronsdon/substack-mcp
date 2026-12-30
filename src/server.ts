@@ -9,6 +9,7 @@ import {
   ANALYTICS_SCAN_DEPTH,
 } from "./api/client.js";
 import { buildAnnotations } from "./annotations.js";
+import { limitAccess, type AccessLevel } from "./access.js";
 import { registerPromptsAndResources } from "./prompts.js";
 import { consentEvidenceSchema, subscriberSearchInput, SubscriberSearchError, SubscriberLookupError, type ConsentEvidence } from "./api/subscribers.js";
 import { prepareNote } from "./utils/note-preview.js";
@@ -71,6 +72,8 @@ export interface ServerOptions {
   community?: CommunityOptions;
   /** Enables upload_image's image_url. Node entrypoints pass fetchRemoteImage; the Worker does not. */
   fetchRemoteImage?: RemoteImageFetcher;
+  /** Tools outside this level are never registered. Defaults to full. */
+  access?: AccessLevel;
   /** Opt-in local agent feedback (stdio only). Runs before any tool registers; see agent-feedback.ts. */
   beforeRegistration?: (server: McpServer) => void;
 }
@@ -85,6 +88,9 @@ export function createServer(publications: PublicationConfig[], options: ServerO
     version: packageMetadata.version,
   });
 
+  // First, so later wrappers and optional tools registered by the entry point are limited too.
+  const access = options.access ?? "full";
+  limitAccess(server, access);
   // Before any registration, so every tool, including optional ones registered later, gains `intent`.
   options.beforeRegistration?.(server);
   const registerTool = contractRegistrar(server);
@@ -996,7 +1002,7 @@ export function createServer(publications: PublicationConfig[], options: ServerO
     },
   );
 
-  registerPromptsAndResources(server, publications.map((p) => ({ key: p.key, label: p.label, origin: p.client.origin })));
+  registerPromptsAndResources(server, publications.map((p) => ({ key: p.key, label: p.label, origin: p.client.origin })), access !== "read");
 
   return server;
 }

@@ -35,6 +35,13 @@
           "description": "Your Substack user ID",
           "isRequired": true,
           "placeholder": "12345"
+        },
+        {
+          "name": "SUBSTACK_ACCESS",
+          "description": "Limit the tools offered: read, drafts (no Notes, comments, restacks or subscriber changes) or full",
+          "isRequired": false,
+          "default": "full",
+          "choices": ["read", "drafts", "full"]
         }
       ]
     }

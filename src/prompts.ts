@@ -46,7 +46,8 @@ export function promptPublicationArgs(publications: Pick<PromptPublication, "key
     : {};
 }
 
-export function registerPromptsAndResources(server: McpServer, publications: PromptPublication[]): void {
+/** With `canDraft` false (read access), no prompt asks for a draft tool that is not registered. */
+export function registerPromptsAndResources(server: McpServer, publications: PromptPublication[], canDraft = true): void {
   const multi = publications.length > 1;
   const publicationArg = promptPublicationArgs(publications);
   const target = (publication?: string) =>
@@ -65,7 +66,9 @@ export function registerPromptsAndResources(server: McpServer, publications: Pro
           `1. Call export_draft with draft_id ${draft_id} to read it as Markdown.\n` +
           `2. Call preflight_draft with draft_id ${draft_id} and substack_check true.\n` +
           "3. Report three things separately: the static preflight findings, Substack's own prepublish errors and suggestions (or that the check was unavailable), and your editorial read of the draft (headline, opening, structure, clarity).\n" +
-          "4. If you propose edits, show them first. Only after I approve, call plan_draft_update, then update_draft with the same changes plus the complete receipt the plan returned.\n\n" +
+          (canDraft
+            ? "4. If you propose edits, show them first. Only after I approve, call plan_draft_update, then update_draft with the same changes plus the complete receipt the plan returned.\n\n"
+            : "4. If you propose edits, show them here for me to make. This server has read access only and cannot change the draft.\n\n") +
           "This server cannot publish. A clean preflight is not publish approval; I publish in the Substack editor (preflight_draft returns the editor link).",
       ),
   );
@@ -96,7 +99,7 @@ export function registerPromptsAndResources(server: McpServer, publications: Pro
     },
   );
 
-  server.registerPrompt(
+  if (canDraft) server.registerPrompt(
     "draft_from_idea",
     {
       title: "Turn an idea into a draft",

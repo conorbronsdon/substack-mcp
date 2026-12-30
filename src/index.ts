@@ -4,6 +4,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { SubstackClient } from "./api/client.js";
 import { createServer, type PublicationConfig } from "./server.js";
+import { resolveAccessLevel } from "./access.js";
 import { extraPublicReadOrigins } from "./api/public-reader-config.js";
 import { fetchRemoteImage } from "./utils/remote-image.js";
 import { validateCredentials } from "./auth/validate-credentials.js";
@@ -107,6 +108,12 @@ export function resolveHttpOptions(port: number, env: NodeJS.ProcessEnv = proces
 }
 
 async function main() {
+  // Before credentials are read: an unrecognized level must stop startup, never fall back to full access.
+  const access = resolveAccessLevel(process.env.SUBSTACK_ACCESS);
+  if (access !== "full") {
+    console.error(`SUBSTACK_ACCESS=${access}: ${access === "read" ? "no tool that changes Substack is registered." : "draft and image upload tools are registered; Notes, comments, restacks and subscriber changes are not."}`);
+  }
+
   // Env vars take precedence; a stored session (from `substack-mcp-login`)
   // fills any gaps. See resolve-publications.ts for the multi-publication
   // SUBSTACK_PUB_<KEY>_* scheme this falls back from.
@@ -169,7 +176,7 @@ async function main() {
     const host = process.env.MCP_HTTP_HOST ?? "0.0.0.0";
     // Stateless: each request gets its own McpServer, so there's no single
     // instance to close on shutdown — only the underlying http.Server.
-    const httpServer = startHttpServer(() => createServer(publications, { community, fetchRemoteImage: url => fetchRemoteImage(url) }), port, host, resolveHttpOptions(port));
+    const httpServer = startHttpServer(() => createServer(publications, { access, community, fetchRemoteImage: url => fetchRemoteImage(url) }), port, host, resolveHttpOptions(port));
     installShutdownHandlers(() => new Promise((resolve) => httpServer.close(() => resolve())), false);
   } else {
     let beforeRegistration: ((server: McpServer) => void) | undefined;
@@ -178,7 +185,7 @@ async function main() {
       const log = new FeedbackLog(feedbackDir());
       beforeRegistration = server => enableAgentFeedback(server, log);
     }
-    const server = createServer(publications, { community, fetchRemoteImage: url => fetchRemoteImage(url), beforeRegistration });
+    const server = createServer(publications, { access, community, fetchRemoteImage: url => fetchRemoteImage(url), beforeRegistration });
     if (process.env.SUBSTACK_VOICE_PROFILE !== undefined || process.env.SUBSTACK_VOICE_PROFILES !== undefined ||
         process.env.SUBSTACK_MANAGING_EDITOR === "1") {
       const { registerEditorial } = await import("./editorial.js");

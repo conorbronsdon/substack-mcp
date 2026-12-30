@@ -58,6 +58,9 @@ try {
   const cli = resolve(installed, installedPkg.bin['substack-mcp']);
   assert.match(execFileSync(process.execPath, [cli, '--help'], { env, encoding: 'utf8', timeout: 10_000 }), /Usage: substack-mcp/);
   assert.match(execFileSync(process.execPath, [cli, 'export', '--help'], { env, encoding: 'utf8', timeout: 10_000 }), /source\.json/);
+  // A mistyped access level must stop startup, not fall back to full access.
+  assert.throws(() => execFileSync(process.execPath, [cli], { env: { ...env, SUBSTACK_ACCESS: 'readonly' }, encoding: 'utf8', timeout: 10_000, stdio: 'pipe' }),
+    error => error.status === 1 && /SUBSTACK_ACCESS must be one of/.test(error.stderr));
   assert.throws(() => execFileSync(process.execPath, [cli, 'export', '-1'], { env, encoding: 'utf8', timeout: 10_000, stdio: 'pipe' }), error => error.status === 2);
   const localPost = join(scratch, 'local post.md');
   writeFileSync(localPost, 'Private opening.\n\n[TODO]');

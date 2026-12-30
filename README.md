@@ -292,6 +292,30 @@ Every tool declares explicit MCP side-effect annotations; see
 [tool annotations](docs/tool-contract.md#tool-annotations). Tool descriptions carry the
 authoritative wording.
 
+### Access levels
+
+Set `SUBSTACK_ACCESS` to limit what an assistant can change. Tools outside the
+level are never registered, so a client cannot list or call them:
+
+| `SUBSTACK_ACCESS` | Available |
+|---|---|
+| `read` | Reads only. Nothing on Substack can be changed |
+| `drafts` | Reads, `create_draft`, `update_draft`, `update_draft_tags` and `upload_image` (which returns a public, unlisted URL). No Notes, comments, restacks or subscriber changes |
+| `full` (default) | Every tool |
+
+```json
+"env": {
+  "SUBSTACK_ACCESS": "drafts"
+}
+```
+
+`drafts` suits an assistant that also reads comments, public posts or other text
+you did not write: nothing in that text can lead it to publish a Note through
+this server. Any other value, including a blank one, stops startup. The level
+applies to MCP tools on stdio and HTTP, for every configured publication. It does
+not limit CLI commands you run yourself or opt-in tools that write only to this
+computer.
+
 ### Read
 
 | Tool | Description |

@@ -11,6 +11,7 @@ and the git tag history (`v0.1.0`–`v0.5.0`).
 ### Added
 - `plan_draft_update`, `update_draft` and `drafts plan/apply` can add native [post cards](docs/draft-changes.md#post-cards) and [mentions of a person](docs/draft-changes.md#mention-a-person) to an existing draft (#245). `insert_blocks` accepts `{ "type": "post", "url": ... }`, and the new `insert_mentions` replaces unique, unformatted text. The plan looks each one up from public data without credentials and previews the exact node; the receipt carries it in `resolved_nodes`, so apply writes what was reviewed without looking it up again. Mentions of publications are still not created. Editor rendering of these API-written nodes is not yet verified; see [editor verification](docs/draft-changes.md#editor-verification).
 
+- `SUBSTACK_ACCESS` limits which tools the server registers: `read` (no tool that changes Substack), `drafts` (adds draft and image upload tools, still no Notes, comments, restacks or subscriber changes) or `full` (the default, unchanged). It applies on stdio and HTTP. An unrecognized or blank value stops startup. See [Access levels](README.md#access-levels).
 - A `forbidden_non_json` tool error also carries `edge_signal`: `cloudflare_challenge`, `cloudflare_` plus Cloudflare's four-digit error code, or `none_detected` (#221). It comes from the `cf-mitigated` header or that code in the body; no other body text is returned. See [Edge signals](docs/errors.md#edge-signals).
 
 ### Fixed

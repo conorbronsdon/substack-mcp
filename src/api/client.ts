@@ -573,6 +573,15 @@ export class SubstackClient {
     return { post: null, outcome, scanned, feed_capped };
   }
 
+  /**
+   * Browsers attach Origin to every POST; fetch in Node does not. Some accounts get a non-JSON 403 on
+   * Notes while drafts work (#221), so Notes send it. Not yet confirmed live as the cause, which is why
+   * the draft writes that already work are left alone. Always the host being called, never another site.
+   */
+  private noteHeaders(): Record<string, string> {
+    return { Origin: this.publicationUrl };
+  }
+
   async createNote(
     bodyJson: NoteCreatePayload["bodyJson"],
     attachmentIds?: string[],
@@ -590,6 +599,7 @@ export class SubstackClient {
       `${this.publicationUrl}/api/v1/comment/feed`,
       {
         method: "POST",
+        headers: this.noteHeaders(),
         body: JSON.stringify(payload),
       },
     );
@@ -600,6 +610,7 @@ export class SubstackClient {
       `${this.publicationUrl}/api/v1/comment/attachment`,
       {
         method: "POST",
+        headers: this.noteHeaders(),
         body: JSON.stringify({ url, type: "link" }),
       },
     );

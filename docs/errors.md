@@ -16,6 +16,8 @@ API failures are mapped to a typed error hierarchy (`SubstackAPIError` base, wit
 
 Tool errors for a 401 or 403 carry an `auth_reason`. These labels are this server's own, not Substack's wording. The two `forbidden` labels go by the declared `Content-Type`, not by checking the body. The response body is never repeated.
 
+A 401 or 403 is a definite answer: the refused request was not applied, and the tool message says so. When a tool makes several requests, an earlier one may have succeeded; `create_note_with_link` can leave an unused link attachment, for example.
+
 | `auth_reason` | Response | What to do |
 |---|---|---|
 | `invalid_or_expired` | Any 401 | Sign in again with `substack-mcp login`, or copy a fresh cookie |
@@ -27,6 +29,18 @@ A 403 does not say why the request was refused. Run `substack-mcp doctor --check
 
 - If those fail too, the session may have expired, or it may belong to a different host. A custom domain answers 403 to a `substack.com` session.
 - If they work, the session is probably fine and Substack or a proxy refused that one action. A new token is unlikely to help. When reporting it, include `auth_reason` and the tool name, never the cookie.
+
+### Edge signals
+
+`forbidden_non_json` errors also carry `edge_signal`, which says whether the response was recognizably a Cloudflare block:
+
+| `edge_signal` | Meaning |
+|---|---|
+| `cloudflare_challenge` | The response had [`cf-mitigated: challenge`](https://developers.cloudflare.com/cloudflare-challenges/challenge-types/challenge-pages/detect-response/): Cloudflare wanted a browser check, which this server cannot complete |
+| `cloudflare_1010`, `cloudflare_1020`, … | The body carried that [Cloudflare error code](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-1xxx-errors/). 1010 is a block on the browser signature, 1006 on the IP address, 1009 on the country or region |
+| `none_detected` | Neither was found. The refusal may come from Substack itself or from a block page this server does not recognize |
+
+Only the signal is returned, never the page. Include it when you report a refused request.
 
 Up to and including 1.7.0, every 403 except `reauthentication_required` was reported as `invalid_or_expired`.
 

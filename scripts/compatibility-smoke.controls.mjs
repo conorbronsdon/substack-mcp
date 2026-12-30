@@ -52,7 +52,9 @@ for (const status of [401, 403]) {
       assert.equal(body.status, status);
       assert.equal(body.status_source, 'http');
       assert.equal(body.code, 'upstream_error');
-      assert.equal(body.message, 'The read could not be verified within its response contract. Check configuration, authentication and upstream availability. No writes were attempted.');
+      assert.equal(body.auth_reason, status === 401 ? 'invalid_or_expired' : 'forbidden');
+      assert.match(body.message, /^The read was refused\. No writes were attempted\. /);
+      assert.match(body.message, status === 401 ? /Session token is invalid or expired/ : /Substack refused this request \(forbidden\)/);
       assert.doesNotMatch(JSON.stringify(result), /example-sensitive-upstream-detail|example-compat-token/);
       assert.deepEqual(counters, { reads: 1, blocked: 0 });
     });

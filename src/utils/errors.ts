@@ -27,11 +27,23 @@ const AUTHENTICATION_MESSAGES: Record<AuthenticationReason, string> = {
   forbidden: `Substack refused this request (forbidden). ${SESSION_CHECK}`,
   forbidden_non_json: `This request was refused with a response not labelled as JSON (forbidden_non_json), which often means a proxy such as Cloudflare blocked it before Substack handled it. ${SESSION_CHECK}`,
 };
+/** What marked a non-JSON 403 as an edge block. `none_detected` means it was checked and nothing matched. */
+export type EdgeSignal = "cloudflare_challenge" | `cloudflare_${number}` | "none_detected";
 export class AuthenticationError extends SubstackAPIError {
+  /** Set only for `forbidden_non_json`. */
+  edgeSignal?: EdgeSignal;
   constructor(endpoint: string, status = 401, public reason: AuthenticationReason = status === 403 ? "forbidden" : "invalid_or_expired") {
     super(status, AUTHENTICATION_MESSAGES[reason], endpoint);
     this.name = "AuthenticationError";
   }
+  /** Static advice for this reason: no endpoint and no upstream text, so it is safe in a tool result. */
+  get guidance(): string { return AUTHENTICATION_MESSAGES[this.reason]; }
+}
+
+/** Finds Cloudflare's 1xxx code in a block page. Returns only the four digits, never page text. */
+export function cloudflareErrorCode(body: string): EdgeSignal | undefined {
+  const code = /\berror code:\s*(1\d{3})\b/i.exec(body)?.[1] ?? /class="cf-error-code"[^>]*>\s*(1\d{3})\s*</i.exec(body)?.[1];
+  return code ? `cloudflare_${Number(code)}` : undefined;
 }
 
 /** Substack's 403 for sensitive admin reads (for example subscriber-stats) on a session it does not treat as recent:

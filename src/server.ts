@@ -425,7 +425,8 @@ export function createServer(publications: PublicationConfig[], options: ServerO
       if (!(error instanceof SubscriberLookupError)) throw error;
       const api = error.upstream instanceof SubstackAPIError ? error.upstream : undefined;
       return { isError: true, content: [{ type: "text" as const, text: JSON.stringify({ code: "lookup_failed", status: api?.statusCode, status_source: api?.statusSource,
-        retry_after: api?.retryAfter, auth_reason: error.upstream instanceof AuthenticationError ? error.upstream.reason : undefined, write_attempts: 0,
+        retry_after: api?.retryAfter, auth_reason: error.upstream instanceof AuthenticationError ? error.upstream.reason : undefined,
+        edge_signal: error.upstream instanceof AuthenticationError ? error.upstream.edgeSignal : undefined, write_attempts: 0,
         message: "The exact-email membership lookup before the add failed, so no add request was sent. Resolve the lookup failure (for example authentication or reauthentication) before an explicit retry." }) }] };
     }
     return { content: [{ type: "text" as const, text: JSON.stringify({ ...added, publication: multi ? publication : pubKeys[0], consent_evidence }) }] };

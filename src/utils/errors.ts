@@ -27,17 +27,28 @@ const AUTHENTICATION_MESSAGES: Record<AuthenticationReason, string> = {
   forbidden: `Substack refused this request (forbidden). ${SESSION_CHECK}`,
   forbidden_non_json: `This request was refused with a response not labelled as JSON (forbidden_non_json), which often means a proxy such as Cloudflare blocked it before Substack handled it. ${SESSION_CHECK}`,
 };
-/** What marked a non-JSON 403 as an edge block. `none_detected` means it was checked and nothing matched. */
+const ANONYMOUS_REFUSAL = "This public read sends no session, so signing in again will not help. The content may not be public, or Substack or a proxy in front of it blocked the request.";
+/** What marked a non-JSON 403 as an edge block. `none_detected` means nothing matched in what was read, which can be part of the body. */
 export type EdgeSignal = "cloudflare_challenge" | `cloudflare_${number}` | "none_detected";
 export class AuthenticationError extends SubstackAPIError {
   /** Set only for `forbidden_non_json`. */
   edgeSignal?: EdgeSignal;
+  /** Set when the request carried no session, so session advice would be wrong. */
+  anonymous?: boolean;
   constructor(endpoint: string, status = 401, public reason: AuthenticationReason = status === 403 ? "forbidden" : "invalid_or_expired") {
     super(status, AUTHENTICATION_MESSAGES[reason], endpoint);
     this.name = "AuthenticationError";
   }
   /** Static advice for this reason: no endpoint and no upstream text, so it is safe in a tool result. */
-  get guidance(): string { return AUTHENTICATION_MESSAGES[this.reason]; }
+  get guidance(): string { return this.anonymous ? ANONYMOUS_REFUSAL : AUTHENTICATION_MESSAGES[this.reason]; }
+}
+
+/** Validate these labels when they come back through a tool result, so nothing else is ever printed. */
+export function refusalLabels(auth_reason: unknown, edge_signal: unknown): { auth_reason?: AuthenticationReason; edge_signal?: EdgeSignal } {
+  return {
+    ...(typeof auth_reason === "string" && Object.hasOwn(AUTHENTICATION_MESSAGES, auth_reason) ? { auth_reason: auth_reason as AuthenticationReason } : {}),
+    ...(typeof edge_signal === "string" && /^(?:none_detected|cloudflare_(?:challenge|1\d{3}))$/.test(edge_signal) ? { edge_signal: edge_signal as EdgeSignal } : {}),
+  };
 }
 
 /** Finds Cloudflare's 1xxx code in a block page. Returns only the four digits, never page text. */

@@ -5,7 +5,8 @@ import { z } from "zod";
 import { createServer } from "./server.js";
 import { SubstackClient } from "./api/client.js";
 import { resolvePublications, resolveSelectedPublications } from "./auth/resolve-publications.js";
-import { doctor } from "./doctor.js";
+import { doctor, withAccess } from "./doctor.js";
+import { refusalLabels } from "./utils/errors.js";
 import { searchInput } from "./api/search.js";
 import { draftEditorUrl } from "./api/draft-export.js";
 import { readBoundedFile } from "./utils/bounded-file.js";
@@ -22,7 +23,7 @@ export async function runStatus(args: string[], load: () => ReturnType<typeof re
   if (args.length > 1 || (args.length === 1 && args[0] !== "--json")) {
     io.error(JSON.stringify({ format_version: 1, ok: false, command: "status", code: "invalid_arguments", message: "Usage: substack-mcp status [--json]" })); return 2;
   }
-  const result = await doctor(false, load);
+  const result = withAccess(await doctor(false, load));
   io.out(JSON.stringify({ format_version: 1, command: "status", ...result, runtime: { node: process.version, platform: process.platform }, version: packageMetadata.version }));
   return result.ok ? 0 : 1;
 }
@@ -117,7 +118,7 @@ function parse(args: string[]) {
 
 export type FailureCategory = "authentication" | "rate_limited" | "timeout" | "not_found" | "invalid_request" | "upstream_unavailable"
   | "response_invalid" | "response_too_large" | "cancelled" | "output_limit" | "configuration" | "statistics_unavailable" | "unknown";
-export interface FailureProjection { category: FailureCategory; upstream_code?: string; status?: number; status_source?: "http" | "client"; retry_after?: string; message: string }
+export interface FailureProjection { category: FailureCategory; upstream_code?: string; status?: number; status_source?: "http" | "client"; retry_after?: string; auth_reason?: string; edge_signal?: string; message: string }
 
 const failureMessages: Record<FailureCategory, string> = {
   authentication: "Substack rejected the session or blocked the request. Check with doctor --json --check-auth and refresh the session with substack-mcp login.",
@@ -141,8 +142,14 @@ const codeCategories = new Map<string, FailureCategory>([
   ["analytics_unavailable", "statistics_unavailable"],
 ]);
 
+// A 403 that is not a sign-in request: a new session rarely helps, so check the current one first.
+const refusedMessage = "Substack or a proxy in front of it refused the request. Run doctor --json --check-auth: if it succeeds, the session is probably fine and signing in again is unlikely to help; if it fails too, run substack-mcp login.";
+
+const refusalAdvice = (reason: string) => reason.startsWith("forbidden") ? refusedMessage
+  : reason === "reauthentication_required" ? "Substack asked for a recent sign-in. Run substack-mcp login --subscriber-access." : failureMessages.authentication;
+
 function failure(category: FailureCategory, fields: Omit<FailureProjection, "category" | "message"> = {}): FailureProjection {
-  return { category, ...fields, message: `${failureMessages[category]} No writes were attempted.` };
+  return { category, ...fields, message: `${category === "authentication" && fields.auth_reason ? refusalAdvice(fields.auth_reason) : failureMessages[category]} No writes were attempted.` };
 }
 
 function retryAfter(value: unknown): string | undefined {
@@ -166,8 +173,8 @@ function jsonObject(text: string): Record<string, unknown> | undefined {
 export function projectFailure(text: string): FailureProjection {
   const parsed = jsonObject(text);
   if (!parsed) return failure("unknown");
-  const { code, status, status_source, retry_after } = parsed;
-  const fields: Omit<FailureProjection, "category" | "message"> = {};
+  const { code, status, status_source, retry_after, auth_reason, edge_signal } = parsed;
+  const fields: Omit<FailureProjection, "category" | "message"> = refusalLabels(auth_reason, edge_signal);
   if (typeof code === "string" && /^[a-z_]{1,64}$/.test(code)) fields.upstream_code = code;
   if (typeof status === "number" && Number.isInteger(status) && status >= 100 && status <= 599) fields.status = status;
   if (status_source === "http" || status_source === "client") fields.status_source = status_source;
@@ -222,14 +229,16 @@ export async function runOperator(args: string[], load: () => ReturnType<typeof 
   }
   const write = options.tool === "create_draft", upload = options.tool === "upload_image";
   const fail = (projection: FailureProjection) => {
+    // A 401/403 is an answer: the one request this command sends was not applied. The code stays the same for scripts.
+    const refused = projection.auth_reason && refusalAdvice(projection.auth_reason);
     const envelope = upload ? (projection.category === "configuration"
         ? { format_version: 1, ok: false, command, code: "upload_not_attempted", ...projection, upload_attempts: 0, message: `${failureMessages.configuration} Nothing was uploaded.` }
         : { format_version: 1, ok: false, command, code: "upload_unverified", ...projection,
-          message: "The image may or may not have been uploaded; an uploaded image is publicly fetchable at its URL. Nothing was retried automatically." })
+          message: refused ? `The upload was refused, so nothing was uploaded. ${refused}` : "The image may or may not have been uploaded; an uploaded image is publicly fetchable at its URL. Nothing was retried automatically." })
       : !write ? { format_version: 1, ok: false, command, code: "read_failed", ...projection }
       : projection.category === "configuration" ? { format_version: 1, ok: false, command, code: "write_not_attempted", ...projection, message: `${failureMessages.configuration} No write was attempted.` }
       : { format_version: 1, ok: false, command, code: "write_unverified", ...projection,
-        message: "The draft may or may not have been created. Check substack-mcp drafts list or posts search <title> --status drafts before any explicit retry; nothing was retried automatically." };
+        message: refused ? `The request was refused, so no draft was created. ${refused}` : "The draft may or may not have been created. Check substack-mcp drafts list or posts search <title> --status drafts before any explicit retry; nothing was retried automatically." };
     io.error(JSON.stringify(envelope)); return 1;
   };
   let server: ReturnType<typeof createServer> | undefined;

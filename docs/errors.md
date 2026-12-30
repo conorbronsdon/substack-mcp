@@ -16,7 +16,11 @@ API failures are mapped to a typed error hierarchy (`SubstackAPIError` base, wit
 
 Tool errors for a 401 or 403 carry an `auth_reason`. These labels are this server's own, not Substack's wording. The two `forbidden` labels go by the declared `Content-Type`, not by checking the body. The response body is never repeated.
 
-A 401 or 403 is a definite answer: the refused request was not applied, and the tool message says so. When a tool makes several requests, an earlier one may have succeeded; `create_note_with_link` can leave an unused link attachment, for example.
+A 401 or 403 is a definite answer: the refused request was not applied, and an error with `auth_reason` says so. When a tool makes several requests, an earlier one may have succeeded; `create_note_with_link` can leave an unused link attachment, for example.
+
+Some tools report a refused write as a result with its own status, without `auth_reason`: `update_draft` explains the refusal in `message`, `add_free_subscriber` and `update_draft_tags` return `retryable`, and the experimental `create_post_comment` and `restack` stay `write_unverified` on purpose (see [community writes](community-writes.md#outcomes-readback-and-retries)).
+
+Public reads such as `get_user_profile` send no session. If one is refused, signing in again will not help.
 
 | `auth_reason` | Response | What to do |
 |---|---|---|
@@ -38,7 +42,7 @@ A 403 does not say why the request was refused. Run `substack-mcp doctor --check
 |---|---|
 | `cloudflare_challenge` | The response had [`cf-mitigated: challenge`](https://developers.cloudflare.com/cloudflare-challenges/challenge-types/challenge-pages/detect-response/): Cloudflare wanted a browser check, which this server cannot complete |
 | `cloudflare_1010`, `cloudflare_1020`, … | The body carried that [Cloudflare error code](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-1xxx-errors/). 1010 is a block on the browser signature, 1006 on the IP address, 1009 on the country or region |
-| `none_detected` | Neither was found. The refusal may come from Substack itself or from a block page this server does not recognize |
+| `none_detected` | Neither was found in what was read: at most 64 KB and two seconds of the response. The refusal may come from Substack itself or from a block page this server does not recognize |
 
 Only the signal is returned, never the page. Include it when you report a refused request.
 

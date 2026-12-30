@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { requestJson } from "./request.js";
 import { publicationOrigin } from "../auth/validate-credentials.js";
-import { SubstackAPIError } from "../utils/errors.js";
+import { AuthenticationError, SubstackAPIError } from "../utils/errors.js";
 
 const id = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 const count = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
@@ -158,6 +158,7 @@ export class PublicReader {
         headers: { "User-Agent": this.userAgent, Accept: "application/json" } }, this.timeoutMs, maxBytes);
     } catch (error) {
       if (error instanceof SubstackAPIError && error.statusCode === 404) throw new PublicReadError("not_found", 404);
+      if (error instanceof AuthenticationError) error.anonymous = true;
       throw error;
     }
   }

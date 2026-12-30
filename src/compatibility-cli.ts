@@ -3,6 +3,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createServer } from "./server.js";
 import { SubstackClient } from "./api/client.js";
 import { doctor } from "./doctor.js";
+import { refusalLabels } from "./utils/errors.js";
 import { resolveSelectedPublications, type PublicationCredentials } from "./auth/resolve-publications.js";
 import packageMetadata from "../package.json" with { type: "json" };
 
@@ -93,6 +94,7 @@ export async function runCompatibility(args: string[], deps: Dependencies = {}):
       const result = await doctor(true, () => [selected], async () => true);
       const auth = result.publications[0]?.authentication;
       report.authentication.status = auth && authCodes.has(auth) ? auth : "not_verified";
+      Object.assign(report.authentication, refusalLabels(result.publications[0]?.auth_reason, result.publications[0]?.edge_signal));
       if (!result.ok) { report.code = "authenticated_read_failed"; return finish(); }
     } catch { report.authentication.status = "not_verified"; report.code = "authenticated_read_failed"; return finish(); }
   }

@@ -6,10 +6,11 @@ import { createServer } from "../server.js";
 import { SubstackClient } from "../api/client.js";
 import { searchPosts } from "../api/search.js";
 import { preflightDraft } from "../utils/draft-preflight.js";
-import { doctor } from "../doctor.js";
+import { doctor, withAccess } from "../doctor.js";
+import { DEFAULT_BROWSER_USER_AGENT } from "../api/browser-user-agent.js";
 import { resolvePublications, type PublicationCredentials } from "../auth/resolve-publications.js";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 const body = (content: unknown[]) => JSON.stringify({ type: "doc", content });
 const draft = { id: 42, draft_title: "A draft", audience: "everyone", draft_body: body([{ type: "paragraph", content: [{ type: "text", text: "Content" }] }]) };
 const codes = (d: unknown) => preflightDraft(d, 42).findings.map(f => f.code);
@@ -160,6 +161,28 @@ describe("doctor", () => {
     const report = await doctor(true, () => [credential]);
     expect(report.ok).toBe(false);
     expect(JSON.stringify(report)).not.toContain("private-error-secret");
+  });
+  it.each([undefined, "Example Agent/1.0"])("sends the headers the server's own client sends (SUBSTACK_USER_AGENT %s)", async agent => {
+    vi.stubEnv("SUBSTACK_USER_AGENT", agent);
+    const fetchMock = vi.fn(async (_url: string, _options: RequestInit) => new Response(JSON.stringify({ posts: [] })));
+    vi.stubGlobal("fetch", fetchMock);
+    await doctor(true, () => [credential]);
+    await new SubstackClient(credential.publicationUrl, credential.sessionToken, credential.userId, agent).validateAuth();
+    const [diagnostic, server] = fetchMock.mock.calls.map(([url, init]) => ({ url, headers: Object.fromEntries(new Headers(init.headers)) }));
+    expect(diagnostic).toEqual(server);
+    expect(diagnostic.headers["user-agent"]).toBe(agent ?? DEFAULT_BROWSER_USER_AGENT);
+  });
+  it("says why a read was refused", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>private-error-secret</html>", { status: 403, headers: { "content-type": "text/html", "cf-mitigated": "challenge" } })));
+    const report = await doctor(true, () => [credential]);
+    expect(report.publications[0]).toMatchObject({ authentication: "unauthorized_or_blocked", auth_reason: "forbidden_non_json", edge_signal: "cloudflare_challenge" });
+    expect(JSON.stringify(report)).not.toContain("private-error-secret");
+  });
+  it.each([[undefined, "full", true], ["drafts", "drafts", true], ["readonly", "invalid", false], ["", "invalid", false]])("reports SUBSTACK_ACCESS %j as %s", (raw, access, ok) => {
+    vi.stubEnv("SUBSTACK_ACCESS", raw as string | undefined);
+    const report = withAccess({ ok: true, guidance: "Example." });
+    expect(report).toMatchObject({ access, ok });
+    if (!ok) expect(report.guidance).toContain("SUBSTACK_ACCESS must be one of");
   });
   it("does not accept a successful response with the wrong shape", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("{}")));

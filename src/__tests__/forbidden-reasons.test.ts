@@ -117,6 +117,28 @@ describe("refused Notes while drafts work (#221)", () => {
     expect(performance.now() - started).toBeLessThan(10_000);
   });
 
+  it("keeps a known refusal when the request deadline passes while its page stalls", async () => {
+    note = { status: 403, type: html, body: "<html>", stall: true };
+    const error = await new SubstackClient(origin, "example-token", "1", undefined, 700).createNote(body).catch(error => error) as AuthenticationError;
+    expect(error).toBeInstanceOf(AuthenticationError);
+    expect({ status: error.statusCode, reason: error.reason, signal: error.edgeSignal }).toEqual({ status: 403, reason: "forbidden_non_json", signal: "none_detected" });
+  });
+
+  it("does not give session advice for a read that sent no session", async () => {
+    vi.stubGlobal("fetch", async () => new Response("private-detail", { status: 401 }));
+    const mcp = createMcpServer([{ key: "example", label: "Example", client: client() }]);
+    const caller = new Client({ name: "example-anonymous-test", version: "1" });
+    const [near, far] = InMemoryTransport.createLinkedPair();
+    await Promise.all([caller.connect(near), mcp.connect(far)]);
+    try {
+      const result = await caller.callTool({ name: "get_user_profile", arguments: { handle: "example" } });
+      const text = (result.content as Array<{ text: string }>)[0].text;
+      expect(JSON.parse(text)).toMatchObject({ status: 401, auth_reason: "invalid_or_expired" });
+      expect(text).toContain("sends no session");
+      expect(text).not.toMatch(/fresh token|private-detail/);
+    } finally { await caller.close(); await mcp.close(); }
+  });
+
   it("reports the refusal reason through the create_note tool", async () => {
     note = { status: 403, type: "text/html", mitigated: "challenge", body: "<html>private-detail</html>" };
     const mcp = createMcpServer([{ key: "example", label: "Example", client: client() }]);

@@ -29,8 +29,9 @@ substack-mcp compatibility report --check-auth --publication your-local-key
 
 With multiple configured publications, `--publication` is required in both
 modes. It is optional with one publication. The selected key is not printed.
-Authentication failures retain only static categories (401/403 remain
-ambiguous); a successful read still does not prove identity or write permission.
+Authentication failures retain only static categories. A 401 or 403 adds the
+`auth_reason` and, for a blocked request, the `edge_signal` described in
+[errors](errors.md#authentication-reasons); a successful read still does not prove identity or write permission.
 Exit codes: `0` for the requested checks passing, `1` for a report recording a
 configuration, selection, local-protocol or authenticated-read failure, `2` for
 invalid arguments. A failure report is still JSON; inspect `ok` and `code`.

@@ -127,9 +127,13 @@ async function request(url: string, options: RequestInit, timeoutMs: number, for
         }
         catch {
           discard(response);
-          signal.throwIfAborted();
-          // The request's own deadline passing is a timeout, not an expired session.
-          if (performance.now() >= expiresAt) throw new TimeoutError(url, timeoutMs);
+          if (callerCancelled()) signal.throwIfAborted();
+          // At the request's own deadline a JSON 403 could still be a sign-in request, so it stays a timeout.
+          // Any other 403 is already a known refusal; a timeout would wrongly say a write may have occurred.
+          if (json) {
+            signal.throwIfAborted();
+            if (performance.now() >= expiresAt) throw new TimeoutError(url, timeoutMs);
+          }
         }
       } else discard(response);
       if (response.status === 403) {

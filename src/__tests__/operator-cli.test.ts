@@ -138,16 +138,37 @@ describe("operator failure categories", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
     const line = output.error.mock.calls[0][0] as string;
     expect(line).not.toContain(credentials.sessionToken); expect(line).not.toContain("private-body-marker");
-    expect(Object.keys(JSON.parse(line)).every(key => ["format_version", "ok", "command", "code", "category", "upstream_code", "status", "status_source", "retry_after", "message"].includes(key))).toBe(true);
+    expect(Object.keys(JSON.parse(line)).every(key => ["format_version", "ok", "command", "code", "category", "upstream_code", "status", "status_source", "retry_after", "auth_reason", "edge_signal", "message"].includes(key))).toBe(true);
     return JSON.parse(line);
   };
 
   it("keeps the envelope and adds only whitelisted fields for authentication failures", async () => {
     const result = await read(() => new Response("example-private-token private-body-marker", { status: 401 }));
     expect(result).toEqual({ format_version: 1, ok: false, command: "drafts list", code: "read_failed", category: "authentication",
-      upstream_code: "upstream_error", status: 401, status_source: "http", message: expect.stringContaining("substack-mcp login") });
+      upstream_code: "upstream_error", status: 401, status_source: "http", auth_reason: "invalid_or_expired", message: expect.stringContaining("substack-mcp login") });
     expect(result.message).toMatch(/No writes were attempted\.$/);
     expect(JSON.stringify(result)).not.toContain("private-body-marker");
+  });
+  it("fails status when the server would refuse to start on SUBSTACK_ACCESS", async () => {
+    vi.stubEnv("SUBSTACK_ACCESS", "readonly");
+    const output = io(); expect(await runStatus(["--json"], () => [credentials], output)).toBe(1);
+    expect(JSON.parse(output.out.mock.calls[0][0])).toMatchObject({ ok: false, access: "invalid" });
+  });
+  it("passes on why a 403 was refused and does not lead with a new sign-in", async () => {
+    const result = await read(() => new Response("private-body-marker error code: 1010", { status: 403, headers: { "content-type": "text/plain" } }));
+    expect(result).toMatchObject({ category: "authentication", status: 403, auth_reason: "forbidden_non_json", edge_signal: "cloudflare_1010" });
+    expect(result.message).toContain("signing in again is unlikely to help");
+  });
+  it("names the login that satisfies a recent sign-in request", async () => {
+    const result = await read(() => Response.json({ type: "reauthentication_required", error: "private-body-marker" }, { status: 403 }));
+    expect(result).toMatchObject({ category: "authentication", auth_reason: "reauthentication_required" });
+    expect(result.message).toContain("login --subscriber-access");
+  });
+  it("drops refusal labels it does not recognize", () => {
+    for (const value of ["example-private-token", "constructor", "cloudflare_10100", 7, null]) {
+      const result = projectFailure(JSON.stringify({ code: "upstream_error", status: 403, status_source: "http", auth_reason: value, edge_signal: value }));
+      expect(result).not.toHaveProperty("auth_reason"); expect(result).not.toHaveProperty("edge_signal");
+    }
   });
   it("retains a valid Retry-After and drops an invalid one", async () => {
     expect(await read(() => new Response("private-body-marker", { status: 429, headers: { "retry-after": "120" } }))).toMatchObject({ category: "rate_limited", status: 429, retry_after: "120" });

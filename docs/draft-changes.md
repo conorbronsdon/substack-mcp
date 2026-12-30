@@ -60,7 +60,8 @@ after applying. This evidence covers one authenticated publication and endpoint.
 A timeout followed by matching readback proves observed state, not which request
 produced it. Each apply attempts at most one PUT and one readback, with no automatic
 retry. A conflict can reflect another editor or upstream normalization; it never
-triggers a corrective overwrite. Errors before the PUT report `write_attempts: 0`.
+triggers a corrective overwrite. If Substack answered the PUT with a 401 or 403,
+the message says that the update was refused and why. Errors before the PUT report `write_attempts: 0`.
 
 New results use version-1 output schemas with equal structured and text JSON.
 Plans are bounded to 128 KiB; text previews are explicitly truncated (512 characters

@@ -4,7 +4,9 @@ The Claude Code and Codex packages launch the same exact-version npm server over
 stdio and share `skills/substack-creator-workflow/SKILL.md`. Credentials are not
 packaged. Configure environment credentials or the server's stored session/profile
 selection before launching your client; see the README. Long-form posts remain
-draft-only. Notes publish immediately when called with your authorization.
+draft-only. Notes publish immediately when called with your authorization. To
+leave the Note tools out, set `SUBSTACK_ACCESS=drafts` the same way you set your
+credentials; it needs a server version that supports [access levels](../README.md#access-levels).
 
 ## Claude Code
 

@@ -316,6 +316,9 @@ applies to MCP tools on stdio and HTTP, for every configured publication. It doe
 not limit CLI commands you run yourself or opt-in tools that write only to this
 computer.
 
+Versions up to and including 1.7.0 ignore this setting and offer every tool. If
+`substack-mcp status --json` does not report `access`, upgrade before relying on it.
+
 ### Read
 
 | Tool | Description |

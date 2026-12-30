@@ -22,7 +22,10 @@ Provide `SUBSTACK_PUBLICATION_URL`, `SUBSTACK_SESSION_TOKEN` and
 restrictive file permissions and never commit the file. Named environment
 publications are supported too. All credentials must be well-formed before the
 server starts. Machine-bound sessions from a different host are not portable;
-the image does not bundle Playwright or a browser login flow.
+the image does not bundle Playwright or a browser login flow. Set
+`SUBSTACK_ACCESS` in the same file to limit which tools the container offers; see
+[access levels](../README.md#access-levels). Images up to and including 1.7.0, such
+as the one below, ignore it and offer every tool.
 
 ```sh
 docker run -i --rm --env-file ./substack.env ghcr.io/conorbronsdon/substack-mcp:1.7.0

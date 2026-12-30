@@ -24,6 +24,11 @@ from a clone of this repository). To use the published image instead, substitute
 
 `MCP_HTTP_PORT` (default `8080`) and `MCP_HTTP_HOST` (default `0.0.0.0`, which is what makes a container reachable through `-p`) configure the listener. Each request gets its own server instance — there's no session state kept between requests, so nothing to lose if the container restarts.
 
+Add `-e SUBSTACK_ACCESS=read` or `-e SUBSTACK_ACCESS=drafts` unless clients of
+this server need to publish Notes or change subscribers. Those tools are then not
+registered at all. Versions up to and including 1.7.0 ignore the setting; see
+[access levels](../README.md#access-levels).
+
 ## What this listener will accept
 
 Over stdio the trust boundary is your user account. Over HTTP it is whatever can open a socket to the port — and every request that gets through carries your Substack session cookie, including `create_note`, which publishes immediately with no undo. The listener therefore starts closed and is opened deliberately:
